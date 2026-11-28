@@ -15,7 +15,7 @@ use Neo\Foundation\Console\CommandProcessor;
  * само: оно запоминает заявки (Kernel::addResource()), а соответствующие
  * модули читают их через Kernel::resources('routes'|'views'|...).
  *
- * @property Kernel $app
+ * @property Kernel $kernel
  */
 trait NeoServiceProviderTrait
 {
@@ -39,7 +39,7 @@ trait NeoServiceProviderTrait
         }
 
         /** @var Config $config */
-        $config = $this->app->make(Config::class);
+        $config = $this->make(Config::class);
 
         $config->set($key, array_merge($defaults, (array) $config->get($key, [])));
     }
@@ -50,21 +50,21 @@ trait NeoServiceProviderTrait
     protected function loadRoutes(
         string $path
     ): void {
-        $this->app->addResource('routes', $path);
+        $this->kernel->addResource('routes', $path);
     }
 
     protected function loadViews(
         string $path,
         string $namespace
     ): void {
-        $this->app->addResource('views', ['path' => $path, 'namespace' => $namespace]);
+        $this->kernel->addResource('views', ['path' => $path, 'namespace' => $namespace]);
     }
 
     protected function loadTranslations(
         string $path,
         ?string $namespace = null
     ): void {
-        $this->app->addResource('translations', ['path' => $path, 'namespace' => $namespace]);
+        $this->kernel->addResource('translations', ['path' => $path, 'namespace' => $namespace]);
     }
 
     /**
@@ -74,7 +74,7 @@ trait NeoServiceProviderTrait
         string|array $paths
     ): void {
         foreach ((array) $paths as $path) {
-            $this->app->addResource('migrations', $path);
+            $this->kernel->addResource('migrations', $path);
         }
     }
 
@@ -89,7 +89,7 @@ trait NeoServiceProviderTrait
         array $paths,
         ?string $group = null
     ): void {
-        $this->app->addResource('publishes', ['paths' => $paths, 'group' => $group]);
+        $this->kernel->addResource('publishes', ['paths' => $paths, 'group' => $group]);
     }
 
     #
@@ -105,6 +105,6 @@ trait NeoServiceProviderTrait
             return;
         }
 
-        $this->app->make(CommandProcessor::class)->register($commands);
+        $this->make(CommandProcessor::class)->register($commands);
     }
 }

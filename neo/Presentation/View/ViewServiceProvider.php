@@ -15,7 +15,7 @@ class ViewServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/View.php'), 'view');
 
-        $this->app->singleton(ViewManager::class, function (ServiceContainer $c) {
+        $this->singleton(ViewManager::class, function (ServiceContainer $c) {
             $manager = new ViewManager(config('view'));
 
             # $errors в каждом шаблоне (для @error): ошибки валидации из flash-сессии текущего запроса.
@@ -34,7 +34,7 @@ class ViewServiceProvider extends ServiceProvider
         });
 
         # ViewResponse (`response()->view()`, `Route::view()`) рисует шаблоны через ViewManager.
-        $this->app->singleton(ViewRendererContract::class, static fn (ServiceContainer $c): ViewRendererContract => new HttpViewRenderer(
+        $this->singleton(ViewRendererContract::class, static fn (ServiceContainer $c): ViewRendererContract => new HttpViewRenderer(
             $c->make(ViewManager::class),
         ));
     }

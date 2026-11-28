@@ -14,8 +14,22 @@ final class Datagram
     /** @var list<array<string,mixed>> */
     private array $fields = [];
     private string $defaultEndian = 'little';
+    /** Порядок байт задан явно: протокол (UDP и т.п.) его уже не подменяет. */
+    private bool $endianExplicit = false;
 
     public function __construct(public readonly string $name) {}
+
+    /**
+     * Короткая форма для схем из спецификаций: `Datagram::create(function ($d) { $d->uint8('id'); })`.
+     *
+     * @param callable(self):void $builder
+     */
+    public static function create(callable $builder, string $name = 'datagram'): self
+    {
+        $datagram = new self($name);
+        $builder($datagram);
+        return $datagram;
+    }
 
     public static function register(self $datagram): void
     {
@@ -33,6 +47,7 @@ final class Datagram
     {
         $this->assertEndian($endian);
         $this->defaultEndian = $endian;
+        $this->endianExplicit = true;
         return $this;
     }
 
@@ -101,6 +116,8 @@ final class Datagram
         return $this;
     }
 
+    public function bool(string $name, ?bool $value = null): self { return $this->boolean($name, $value); }
+
     public function char(string $name, ?string $value = null): self
     {
         $this->fields[] = ['kind' => 'char', 'name' => $name, 'value' => $value];
@@ -112,9 +129,10 @@ final class Datagram
     {
         if (is_int($length)) $this->assertLength($length);
         elseif (!in_array($length, ['uint8', 'uint16', 'uint32', 'varint'], true)) throw new BinaryException("Unsupported string length type '{$length}'.");
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
         $this->assertEndian($endian);
-        $this->fields[] = ['kind' => 'string', 'name' => $name, 'length' => $length, 'endian' => $endian, 'encoding' => $encoding];
+        $this->fields[] = ['kind' => 'string', 'name' => $name, 'length' => $length, 'endian' => $endian, 'encoding' => $encoding, 'inherit' => $inherit];
         return $this;
     }
 
@@ -141,25 +159,28 @@ final class Datagram
     /** Decode a delimited string into a list. Encoding writes a list joined by the delimiter. */
     public function delimited(string $name, string $delimiter, int|string $length = 'uint16', ?string $endian = null): self
     {
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
-        $this->fields[] = ['kind' => 'delimited', 'name' => $name, 'delimiter' => $delimiter, 'length' => $length, 'endian' => $endian];
+        $this->fields[] = ['kind' => 'delimited', 'name' => $name, 'delimiter' => $delimiter, 'length' => $length, 'endian' => $endian, 'inherit' => $inherit];
         return $this;
     }
 
     /** JSON is a length-prefixed UTF-8 string decoded into a PHP value. */
     public function json(string $name, int|string $length = 'uint32', ?string $endian = null): self
     {
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
-        $this->fields[] = ['kind' => 'json', 'name' => $name, 'length' => $length, 'endian' => $endian];
+        $this->fields[] = ['kind' => 'json', 'name' => $name, 'length' => $length, 'endian' => $endian, 'inherit' => $inherit];
         return $this;
     }
 
     /** @param array<string,int|string> $bits Map of output key => bit mask. */
     public function bitmask(string $name, int $bytes, array $bits, ?string $endian = null): self
     {
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
         if (!in_array($bytes, [1, 2, 4], true)) throw new BinaryException('Bitmask width must be 1, 2 or 4 bytes.');
-        $this->fields[] = ['kind' => 'bitmask', 'name' => $name, 'bytes' => $bytes, 'bits' => $bits, 'endian' => $endian];
+        $this->fields[] = ['kind' => 'bitmask', 'name' => $name, 'bytes' => $bytes, 'bits' => $bits, 'endian' => $endian, 'inherit' => $inherit];
         return $this;
     }
 
@@ -172,7 +193,7 @@ final class Datagram
     public function repeat(string $name, int|string $count, callable $datagram): self
     {
         $nested = new self($this->name . '.' . $name);
-        $nested->endian($this->defaultEndian);
+        $nested->inheritEndianFrom($this);
         $datagram($nested);
         $this->fields[] = ['kind' => 'repeat', 'name' => $name, 'count' => $count, 'fields' => $nested->fields];
         return $this;
@@ -183,7 +204,7 @@ final class Datagram
     {
         if ($equals === null && $bit === null) throw new BinaryException('when() requires equals or bit.');
         $nested = new self($this->name . '.when.' . $field);
-        $nested->endian($this->defaultEndian);
+        $nested->inheritEndianFrom($this);
         $datagram($nested);
         $this->fields[] = ['kind' => 'when', 'field' => $field, 'equals' => $equals, 'bit' => $bit, 'fields' => $nested->fields];
         return $this;
@@ -195,14 +216,14 @@ final class Datagram
         $compiled = [];
         foreach ($cases as $value => $callback) {
             $nested = new self($this->name . '.switch.' . $field . '.' . $value);
-            $nested->endian($this->defaultEndian);
+            $nested->inheritEndianFrom($this);
             $callback($nested);
             $compiled[$value] = $nested->fields;
         }
         $defaultFields = null;
         if ($default !== null) {
             $nested = new self($this->name . '.switch.' . $field . '.default');
-            $nested->endian($this->defaultEndian);
+            $nested->inheritEndianFrom($this);
             $default($nested);
             $defaultFields = $nested->fields;
         }
@@ -224,18 +245,26 @@ final class Datagram
 
     private function integer(string $kind, string $name, int $bytes, ?int $value, ?string $endian): self
     {
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
         $this->assertEndian($endian);
-        $this->fields[] = ['kind' => $kind, 'name' => $name, 'bytes' => $bytes, 'value' => $value, 'endian' => $endian];
+        $this->fields[] = ['kind' => $kind, 'name' => $name, 'bytes' => $bytes, 'value' => $value, 'endian' => $endian, 'inherit' => $inherit];
         return $this;
     }
 
     private function floating(string $name, int $bytes, ?float $value, ?string $endian): self
     {
+        $inherit = $endian === null && !$this->endianExplicit;
         $endian ??= $this->defaultEndian;
         $this->assertEndian($endian);
-        $this->fields[] = ['kind' => 'float', 'name' => $name, 'bytes' => $bytes, 'value' => $value, 'endian' => $endian];
+        $this->fields[] = ['kind' => 'float', 'name' => $name, 'bytes' => $bytes, 'value' => $value, 'endian' => $endian, 'inherit' => $inherit];
         return $this;
+    }
+
+    private function inheritEndianFrom(self $parent): void
+    {
+        $this->defaultEndian = $parent->defaultEndian;
+        $this->endianExplicit = $parent->endianExplicit;
     }
 
     private function assertEndian(string $endian): void

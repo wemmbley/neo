@@ -17,16 +17,16 @@ class EventServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Events.php'), 'events');
 
-        $this->app->singleton(
+        $this->singleton(
             Dispatcher::class,
-            fn () => new Dispatcher(fn (string $class) => $this->app->make($class)),
+            fn () => new Dispatcher(fn (string $class) => $this->make($class)),
         );
     }
 
     public function boot(): void
     {
         /** @var Dispatcher $events */
-        $events = $this->app->make(Dispatcher::class);
+        $events = $this->make(Dispatcher::class);
 
         foreach ((array) config('events.listen', []) as $event => $listeners) {
             foreach ((array) $listeners as $listener) {

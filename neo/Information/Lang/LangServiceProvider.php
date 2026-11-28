@@ -18,7 +18,7 @@ final class LangServiceProvider extends ServiceProvider implements DeferrablePro
 
     public function register(): void
     {
-        $this->app->singleton(LangProcessor::class, function (ServiceContainer $container): LangProcessor {
+        $this->singleton(LangProcessor::class, function (ServiceContainer $container): LangProcessor {
 
             /** @var Config $config */
             $config = $container->make(Config::class);
@@ -31,7 +31,7 @@ final class LangServiceProvider extends ServiceProvider implements DeferrablePro
             #
             # Переводы пакетов, заявленные через loadTranslations().
             #
-            foreach ($this->app->resources('translations') as $resource) {
+            foreach ($this->resources('translations') as $resource) {
                 $lang->addNamespace(
                     $resource['namespace'] ?? LangProcessor::DEFAULT_NAMESPACE,
                     $resource['path'],

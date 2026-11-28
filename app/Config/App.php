@@ -30,6 +30,7 @@ return [
         \Neo\Information\Persistence\Storage\Providers\StorageServiceProvider::class,
         \Neo\Network\Http\HttpServiceProvider::class,
         \Neo\Network\Cookie\CookieServiceProvider::class,
+        \Neo\Network\UDP\UdpServiceProvider::class,
         \Neo\Information\Cache\Providers\CacheServiceProvider::class,
         \Neo\Information\Logger\Providers\LoggerServiceProvider::class,
         \Neo\Information\Validator\ValidatorServiceProvider::class,

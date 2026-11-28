@@ -15,26 +15,26 @@ class MarkdownServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(MarkdownTransfer::class, fn (): MarkdownTransfer => new MarkdownTransfer($this->config()));
+        $this->singleton(MarkdownTransfer::class, fn (): MarkdownTransfer => new MarkdownTransfer($this->config()));
 
         // Реестр: встроенные синтаксисы + config['syntax'].
-        $this->app->singleton(SyntaxRegistry::class, fn ($app): SyntaxRegistry => SyntaxRegistry::fromConfig(
-            $app->make(MarkdownTransfer::class),
+        $this->singleton(SyntaxRegistry::class, fn ($c): SyntaxRegistry => SyntaxRegistry::fromConfig(
+            $c->make(MarkdownTransfer::class),
         ));
 
-        $this->app->singleton(TemplateRendererContract::class, ViewRenderer::class);
+        $this->singleton(TemplateRendererContract::class, ViewRenderer::class);
 
-        $this->app->singleton(MarkdownManager::class, fn ($app): MarkdownManager => new MarkdownManager(
-            $app->make(MarkdownTransfer::class),
-            $app->make(SyntaxRegistry::class),
-            $app->make(TemplateRendererContract::class),
+        $this->singleton(MarkdownManager::class, fn ($c): MarkdownManager => new MarkdownManager(
+            $c->make(MarkdownTransfer::class),
+            $c->make(SyntaxRegistry::class),
+            $c->make(TemplateRendererContract::class),
         ));
 
-        $this->app->alias(MarkdownManager::class, 'markdown');
+        $this->kernel->alias(MarkdownManager::class, 'markdown');
 
         // Менеджер создаётся сразу, чтобы фасад Markdown:: работал без make().
         // Синтаксисы, добавленные позже, попадают в тот же реестр.
-        $this->app->make(MarkdownManager::class);
+        $this->make(MarkdownManager::class);
     }
 
     /**
@@ -50,7 +50,7 @@ class MarkdownServiceProvider extends ServiceProvider
      */
     public function registerSyntax(string $syntax, ?string $transfer = null, ?string $template = null): static
     {
-        $this->app->make(SyntaxRegistry::class)->register($syntax, $transfer, $template);
+        $this->make(SyntaxRegistry::class)->register($syntax, $transfer, $template);
 
         return $this;
     }
@@ -60,7 +60,7 @@ class MarkdownServiceProvider extends ServiceProvider
      */
     public function unregisterSyntax(string $syntaxOrName): static
     {
-        $this->app->make(SyntaxRegistry::class)->forget($syntaxOrName);
+        $this->make(SyntaxRegistry::class)->forget($syntaxOrName);
 
         return $this;
     }

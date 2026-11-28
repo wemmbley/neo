@@ -10,7 +10,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // $this->app->singleton(Foo::class, FooImpl::class);
+        // $this->singleton(Foo::class, FooImpl::class);
     }
 
     public function boot(): void

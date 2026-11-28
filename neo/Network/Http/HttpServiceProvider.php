@@ -48,13 +48,13 @@ final class HttpServiceProvider extends ServiceProvider
         $this->loadConfig(base_path('app/Config/Http.php'), 'http');
         $this->loadConfig(base_path('app/Config/Cors.php'), 'cors');
 
-        $container = $this->app->getContainer();
+        $container = $this->container();
 
         # Контекст запроса. Один объект и под своим именем, и под контрактом;
         # он же хранилище scoped-сервисов контейнера.
         $context = new RequestContext();
-        $this->app->instance(RequestContext::class, $context);
-        $this->app->instance(RequestContextContract::class, $context);
+        $this->instance(RequestContext::class, $context);
+        $this->instance(RequestContextContract::class, $context);
         $container->useScope($context);
 
         # Request можно запросить типом откуда угодно (контроллер, сервис на запрос):
@@ -63,32 +63,32 @@ final class HttpServiceProvider extends ServiceProvider
         $container->scoped(RequestContract::class, $current);
         $container->scoped(Request::class, $current);
 
-        $this->app->singleton(MiddlewareRegistry::class, static fn (): MiddlewareRegistry => new MiddlewareRegistry());
+        $this->singleton(MiddlewareRegistry::class, static fn (): MiddlewareRegistry => new MiddlewareRegistry());
 
-        $this->app->singleton(Router::class, static fn (ServiceContainer $c): Router => new Router(
+        $this->singleton(Router::class, static fn (ServiceContainer $c): Router => new Router(
             $c,
             $c->make(MiddlewareRegistry::class),
             $c->make(RequestContextContract::class),
         ));
 
-        $this->app->singleton(ExceptionHandlerContract::class, static fn (ServiceContainer $c): ExceptionHandlerContract => new Handler($c));
+        $this->singleton(ExceptionHandlerContract::class, static fn (ServiceContainer $c): ExceptionHandlerContract => new Handler($c));
 
-        $this->app->singleton(UrlGenerator::class, static fn (ServiceContainer $c): UrlGenerator => new UrlGenerator(
+        $this->singleton(UrlGenerator::class, static fn (ServiceContainer $c): UrlGenerator => new UrlGenerator(
             $c->make(Router::class),
             $c->make(RequestContextContract::class),
             $c,
         ));
 
-        $this->app->singleton(Redirector::class, static fn (ServiceContainer $c): Redirector => new Redirector(
+        $this->singleton(Redirector::class, static fn (ServiceContainer $c): Redirector => new Redirector(
             $c->make(UrlGenerator::class),
             $c->make(RequestContextContract::class),
         ));
 
-        $this->app->singleton(ResponseFactory::class, static fn (ServiceContainer $c): ResponseFactory => new ResponseFactory(
+        $this->singleton(ResponseFactory::class, static fn (ServiceContainer $c): ResponseFactory => new ResponseFactory(
             $c->make(Redirector::class),
         ));
 
-        $this->app->singleton(HttpKernel::class, static fn (ServiceContainer $c): HttpKernel => new HttpKernel(
+        $this->singleton(HttpKernel::class, static fn (ServiceContainer $c): HttpKernel => new HttpKernel(
             $c,
             $c->make(Router::class),
             $c->make(MiddlewareRegistry::class),
@@ -98,14 +98,14 @@ final class HttpServiceProvider extends ServiceProvider
 
         # php index.php / FPM: Kernel::run() после boot() обрабатывает один запрос.
         # В консоли run() не вызывается, а чистый CLI SAPI пропускаем на всякий случай.
-        $this->app->runUsing(static function (Kernel $app): void {
+        $this->kernel->runUsing(static function (Kernel $kernel): void {
             if (PHP_SAPI === 'cli') {
                 return;
             }
 
             $emitter = new SapiEmitter();
 
-            $app->make(HttpKernel::class)->serve(Request::capture(), $emitter->emit(...));
+            $kernel->make(HttpKernel::class)->serve(Request::capture(), $emitter->emit(...));
         });
 
         $this->commands([ServeCommand::class, RouteListCommand::class]);
@@ -113,7 +113,7 @@ final class HttpServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $registry = $this->app->make(MiddlewareRegistry::class);
+        $registry = $this->make(MiddlewareRegistry::class);
 
         $registry->register([
             'cookies' => EncryptCookies::class,
@@ -178,7 +178,7 @@ final class HttpServiceProvider extends ServiceProvider
         ]));
 
         # Лимитер «api» по умолчанию; приложение может переопределить его в своём провайдере.
-        $limiter = $this->app->make(RateLimiter::class);
+        $limiter = $this->make(RateLimiter::class);
 
         if ($limiter->limiter('api') === null) {
             $limiter->for('api', static fn (Request $request): Limit => Limit::perMinute((int) config('http.api_rate_limit', 60))->by($request->ip()));
@@ -189,7 +189,7 @@ final class HttpServiceProvider extends ServiceProvider
 
     private function loadRouteFiles(): void
     {
-        $router = $this->app->make(Router::class);
+        $router = $this->make(Router::class);
 
         foreach ((array) config('http.routes', []) as $definition) {
             $path = is_array($definition) ? ($definition['path'] ?? null) : $definition;
@@ -210,7 +210,7 @@ final class HttpServiceProvider extends ServiceProvider
         }
 
         # Маршруты пакетов (loadRoutes() в их провайдерах): без обёрток.
-        foreach ($this->app->resources('routes') as $path) {
+        foreach ($this->resources('routes') as $path) {
             if (is_string($path) && is_file($path)) {
                 $router->group([], $path);
             }

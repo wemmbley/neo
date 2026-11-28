@@ -23,7 +23,7 @@ class DatetimeServiceProvider extends ServiceProvider
         $baseline = null;
 
         # Снимок делаем на старте воркера: к этому моменту все провайдеры уже загружены и настройки заданы.
-        $this->app->make(Lifecycle::class)
+        $this->make(Lifecycle::class)
             ->onWorkerStart(static function () use (&$baseline): void {
                 $baseline = Chronos::snapshot();
             })

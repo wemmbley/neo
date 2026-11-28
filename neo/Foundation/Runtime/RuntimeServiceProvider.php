@@ -20,8 +20,8 @@ class RuntimeServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Runtime.php'), 'runtime');
 
-        $this->app->bind(AsyncIO::class, static fn (): AsyncIO => Runtime::current()->async());
-        $this->app->bind(TaskDispatcher::class, static fn (): TaskDispatcher => Runtime::current()->tasks());
-        $this->app->bind(ExecutionContext::class, static fn (): ExecutionContext => Runtime::current()->context());
+        $this->bind(AsyncIO::class, static fn (): AsyncIO => Runtime::current()->async());
+        $this->bind(TaskDispatcher::class, static fn (): TaskDispatcher => Runtime::current()->tasks());
+        $this->bind(ExecutionContext::class, static fn (): ExecutionContext => Runtime::current()->context());
     }
 }

@@ -25,7 +25,7 @@ namespace Neo\Foundation\Kernel;
  *
  *       public function register(): void
  *       {
- *           $this->app->singleton(CacheContract::class, FileCache::class);
+ *           $this->singleton(CacheContract::class, FileCache::class);
  *       }
  *   }
  *

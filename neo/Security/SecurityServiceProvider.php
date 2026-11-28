@@ -21,17 +21,17 @@ final class SecurityServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Security.php'), 'security');
 
-        $this->app->singleton(CsrfTokenManager::class, static fn (ServiceContainer $c): CsrfTokenManager => new CsrfTokenManager(
+        $this->singleton(CsrfTokenManager::class, static fn (ServiceContainer $c): CsrfTokenManager => new CsrfTokenManager(
             $c->make(CryptManager::class),
             $c->make(SessionManager::class),
             $c->make(RequestContextContract::class),
         ));
 
-        $this->app->singleton(RateLimiter::class, static fn (ServiceContainer $c): RateLimiter => new RateLimiter(
+        $this->singleton(RateLimiter::class, static fn (ServiceContainer $c): RateLimiter => new RateLimiter(
             $c->make(CacheManager::class),
         ));
 
-        $this->app->singleton(CspNonce::class, static fn (ServiceContainer $c): CspNonce => new CspNonce(
+        $this->singleton(CspNonce::class, static fn (ServiceContainer $c): CspNonce => new CspNonce(
             $c->make(RequestContextContract::class),
         ));
     }

@@ -13,7 +13,7 @@ class CacheServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Cache.php'), 'cache');
 
-        $this->app->singleton(CacheManager::class, function ($app) {
+        $this->singleton(CacheManager::class, function ($c) {
             $config = new CacheTransfer(config('cache'));
 
             return new CacheManager(

@@ -15,12 +15,12 @@ class LoggerServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Logger.php'), 'logger');
 
-        $this->app->singleton(LogManager::class, function () {
+        $this->singleton(LogManager::class, function () {
             return new LogManager(
                 new LoggerTransfer(config('logger'))
             );
         });
 
-        $this->app->singleton(ReportDriverContract::class, LogManager::class);
+        $this->singleton(ReportDriverContract::class, LogManager::class);
     }
 }

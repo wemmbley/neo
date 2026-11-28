@@ -114,7 +114,7 @@ final class Kernel
         $this->basePath = rtrim($basePath, '/\\');
         self::$instance = $this;
 
-        # Без этого контейнер при автосборке ServiceProvider(Kernel $app)
+        # Без этого контейнер при автосборке ServiceProvider(Kernel $kernel)
         # создал бы ВТОРОЕ приложение с новым контейнером.
         #
         $container->instance(self::class, $this);
@@ -272,9 +272,9 @@ final class Kernel
     /**
      * Подменяет/сбрасывает глобальный экземпляр (нужно тестам).
      */
-    public static function setInstance(?self $app): void
+    public static function setInstance(?self $kernel): void
     {
-        self::$instance = $app;
+        self::$instance = $kernel;
     }
 
     /**

@@ -16,7 +16,7 @@ class ORMServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(
+        $this->singleton(
             FactoryManager::class,
             fn () => new FactoryManager((string) config('database.factories_namespace', 'Database\\Factories\\')),
         );
@@ -24,8 +24,8 @@ class ORMServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        Model::setConnectionResolver($this->app->make(DatabaseManager::class));
-        Model::setFactoryManager($this->app->make(FactoryManager::class));
-        Model::setEventDispatcher($this->app->make(Dispatcher::class));
+        Model::setConnectionResolver($this->make(DatabaseManager::class));
+        Model::setFactoryManager($this->make(FactoryManager::class));
+        Model::setEventDispatcher($this->make(Dispatcher::class));
     }
 }

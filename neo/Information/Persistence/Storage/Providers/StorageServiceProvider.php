@@ -13,7 +13,7 @@ class StorageServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Storage.php'), 'storage');
 
-        $this->app->singleton(StorageManager::class, function() {
+        $this->singleton(StorageManager::class, function() {
             $storageTransfer = new StorageTransfer(config('storage'));
 
             return new StorageManager($storageTransfer);

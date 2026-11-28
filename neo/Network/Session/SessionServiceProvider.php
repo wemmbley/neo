@@ -22,7 +22,7 @@ final class SessionServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Session.php'), 'session');
 
-        $this->app->singleton(SessionDriverContract::class, function () {
+        $this->singleton(SessionDriverContract::class, function () {
             $config = (array) config('session', []);
             return match ($config['driver'] ?? 'database') {
                 'array' => new ArraySessionDriver((int) ($config['lifetime'] ?? 120) * 60),
@@ -32,7 +32,7 @@ final class SessionServiceProvider extends ServiceProvider
                     (int) ($config['lifetime'] ?? 120) * 60,
                 ),
                 'database' => new DatabaseSessionDriver(
-                    $this->app->make(DatabaseManager::class),
+                    $this->make(DatabaseManager::class),
                     (string) ($config['table'] ?? 'sessions'),
                     $config['connection'] ?? null,
                     (int) ($config['lifetime'] ?? 120) * 60,
@@ -41,12 +41,12 @@ final class SessionServiceProvider extends ServiceProvider
             };
         });
 
-        $this->app->singleton(SessionManager::class, fn () => new SessionManager(
+        $this->singleton(SessionManager::class, fn () => new SessionManager(
             (array) config('session', []),
-            $this->app->make(SessionDriverContract::class),
-            $this->app->make(CookieManager::class),
-            $this->app->make(RequestContextContract::class),
-            (bool) config('session.encrypt', false) ? $this->app->make(CryptManager::class) : null,
+            $this->make(SessionDriverContract::class),
+            $this->make(CookieManager::class),
+            $this->make(RequestContextContract::class),
+            (bool) config('session.encrypt', false) ? $this->make(CryptManager::class) : null,
         ));
     }
 }

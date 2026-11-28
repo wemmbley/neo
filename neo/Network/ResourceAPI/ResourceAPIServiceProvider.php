@@ -32,25 +32,25 @@ class ResourceAPIServiceProvider extends ServiceProvider
         $this->loadConfig(__DIR__ . '/config.php', 'resourceapi');
         $this->publish([__DIR__ . '/config.php' => base_path('app/Config/ResourceAPI.php')], 'resource-api');
 
-        $this->app->singleton(ResourceRegistry::class, fn () => new ResourceRegistry());
-        $this->app->singleton(ResourceAuthorizer::class, fn () => self::authorizer($this->app->getContainer()));
-        $this->app->singleton(OrmResourceRepository::class, fn () => new OrmResourceRepository(
-            $this->app->make(ResourceRegistry::class),
-            $this->app->make(ResourceAuthorizer::class),
+        $this->singleton(ResourceRegistry::class, fn () => new ResourceRegistry());
+        $this->singleton(ResourceAuthorizer::class, fn () => self::authorizer($this->container()));
+        $this->singleton(OrmResourceRepository::class, fn () => new OrmResourceRepository(
+            $this->make(ResourceRegistry::class),
+            $this->make(ResourceAuthorizer::class),
         ));
-        $this->app->singleton(ResourceController::class, fn () => new ResourceController(
-            $this->app->make(ResourceRegistry::class),
-            $this->app->make(OrmResourceRepository::class),
-            $this->app->make(ResourceAuthorizer::class),
+        $this->singleton(ResourceController::class, fn () => new ResourceController(
+            $this->make(ResourceRegistry::class),
+            $this->make(OrmResourceRepository::class),
+            $this->make(ResourceAuthorizer::class),
         ));
 
         # Роутер читает файлы маршрутов в boot() HttpServiceProvider, раньше boot() этого провайдера:
         # макрос Route::documentation() и настройки должны быть готовы уже на этапе register().
         ResourceAPI::configure([...(array) config('resourceapi', []), 'debug' => (bool) config('app.debug', false)]);
 
-        $handler = $this->app->make(ExceptionHandlerContract::class);
+        $handler = $this->make(ExceptionHandlerContract::class);
 
-        self::wire($this->app->make(Router::class), $this->app->getContainer(), $handler instanceof Handler ? $handler : null);
+        self::wire($this->make(Router::class), $this->container(), $handler instanceof Handler ? $handler : null);
     }
 
     public function boot(): void

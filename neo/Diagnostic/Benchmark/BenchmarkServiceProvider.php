@@ -25,14 +25,14 @@ final class BenchmarkServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Benchmark.php'), 'benchmark');
 
-        $this->app->singleton(Registry::class, static fn (): Registry => new Registry());
-        $this->app->singleton(Runner::class, static fn (): Runner => new Runner());
-        $this->app->singleton(Seeder::class, static fn (ServiceContainer $c): Seeder => new Seeder($c->make(DatabaseManager::class)));
+        $this->singleton(Registry::class, static fn (): Registry => new Registry());
+        $this->singleton(Runner::class, static fn (): Runner => new Runner());
+        $this->singleton(Seeder::class, static fn (ServiceContainer $c): Seeder => new Seeder($c->make(DatabaseManager::class)));
 
         $this->commands([BenchmarkRunCommand::class, BenchmarkSeedCommand::class]);
 
         /** @var Config $config */
-        $config = $this->app->make(Config::class);
+        $config = $this->make(Config::class);
 
         if (!filter_var($config->get('benchmark.enabled', false), FILTER_VALIDATE_BOOL)) {
             return;

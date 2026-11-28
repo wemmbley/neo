@@ -28,46 +28,46 @@ class DatabaseServiceProvider extends ServiceProvider
     {
         $this->loadConfig(__DIR__ . '/config.php', 'database');
 
-        $this->app->singleton(
+        $this->singleton(
             DatabaseManager::class,
             fn () => new DatabaseManager((array) config('database')),
         );
 
         # Долгоживущий воркер (Swoole): соединения и пулы принадлежат воркеру, а не master-процессу,
         # и возвращаются в пул в конце каждого запроса. В обычном PHP Lifecycle никто не вызывает.
-        $this->app->make(Lifecycle::class)
+        $this->make(Lifecycle::class)
             ->onWorkerStart(function (): void {
-                $manager = $this->app->make(DatabaseManager::class);
+                $manager = $this->make(DatabaseManager::class);
                 $manager->forgetInherited();
                 $manager->warmUp();
             })
             ->resettable(function (): void {
-                if ($this->app->getContainer()->hasInstance(DatabaseManager::class)) {
-                    $this->app->make(DatabaseManager::class)->releaseCurrent();
+                if ($this->container()->hasInstance(DatabaseManager::class)) {
+                    $this->make(DatabaseManager::class)->releaseCurrent();
                 }
             })
             ->onWorkerExit(function (): void {
-                if ($this->app->getContainer()->hasInstance(DatabaseManager::class)) {
-                    $this->app->make(DatabaseManager::class)->drain();
+                if ($this->container()->hasInstance(DatabaseManager::class)) {
+                    $this->make(DatabaseManager::class)->drain();
                 }
             })
             ->onWorkerStop(function (): void {
-                if ($this->app->getContainer()->hasInstance(DatabaseManager::class)) {
-                    $this->app->make(DatabaseManager::class)->close();
+                if ($this->container()->hasInstance(DatabaseManager::class)) {
+                    $this->make(DatabaseManager::class)->close();
                 }
             });
 
         # Schema:: всегда работает с соединением по умолчанию на момент вызова.
-        $this->app->bind(
+        $this->bind(
             SchemaBuilder::class,
-            fn () => $this->app->make(DatabaseManager::class)->schema(),
+            fn () => $this->make(DatabaseManager::class)->schema(),
         );
 
-        $this->app->singleton(Migrator::class, function () {
+        $this->singleton(Migrator::class, function () {
             $cfg = (array) config('database.migrations', []);
 
             $migrator = new Migrator(
-                $this->app->make(DatabaseManager::class),
+                $this->make(DatabaseManager::class),
                 $cfg,
                 (array) ($cfg['paths'] ?? [base_path('app/Database/Migrations')]),
             );
@@ -75,14 +75,14 @@ class DatabaseServiceProvider extends ServiceProvider
             # Миграции, которые подключили сервис-провайдеры (loadMigrations()). Читаются лениво: Migrator
             # создаётся вместе с командой, раньше чем отработают register() остальных провайдеров.
             $migrator->resolvePathsUsing(fn (): array => array_values(array_filter(
-                $this->app->resources('migrations'),
+                $this->resources('migrations'),
                 static fn (mixed $path): bool => is_string($path) && is_dir($path),
             )));
 
             return $migrator;
         });
 
-        $this->app->singleton(SchemaMigrator::class, fn () => new SchemaMigrator($this->app->make(Migrator::class)));
+        $this->singleton(SchemaMigrator::class, fn () => new SchemaMigrator($this->make(Migrator::class)));
 
         $this->commands([
             MigrateCommand::class,

@@ -298,7 +298,7 @@ class FooProvider extends ServiceProvider
     public function register(): void
     {
         $this->loadConfig(__DIR__ . '/config.php', 'foo');
-        $this->app->singleton(FooContract::class, Foo::class);
+        $this->singleton(FooContract::class, Foo::class);
         $this->commands([FooCommand::class]);
     }
 

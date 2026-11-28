@@ -20,6 +20,20 @@ final class BinaryDecoder
         return $result;
     }
 
+    /**
+     * Разбирает начало пакета и не требует, чтобы байты закончились (в отличие от decode()).
+     * Нужно для «заголовок + тело»: остаток пакета это `substr($packet, $consumed)`.
+     *
+     * @return array{0: array<string,mixed>, 1: int} Значения и число прочитанных байт.
+     */
+    public function decodePrefix(BinarySchema $schema, string $packet): array
+    {
+        $reader = new BinaryReader($packet);
+        $result = [];
+        $this->decodeFields($schema->fields, $reader, $result, $schema->endian);
+        return [$result, $reader->offset()];
+    }
+
     /** @param list<array<string,mixed>> $fields @param array<string,mixed> $context */
     private function decodeFields(array $fields, BinaryReader $reader, array &$context, string $defaultEndian): void
     {

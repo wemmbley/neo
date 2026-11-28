@@ -35,16 +35,16 @@ final class AuthServiceProvider extends ServiceProvider
     {
         $this->loadConfig(base_path('app/Config/Auth.php'), 'auth');
 
-        $this->app->singleton(AuthContext::class, static fn (ServiceContainer $c): AuthContext => new AuthContext(
+        $this->singleton(AuthContext::class, static fn (ServiceContainer $c): AuthContext => new AuthContext(
             $c->make(RequestContextContract::class),
         ));
 
-        $this->app->singleton(AuthManager::class, static fn (ServiceContainer $c): AuthManager => new AuthManager(
+        $this->singleton(AuthManager::class, static fn (ServiceContainer $c): AuthManager => new AuthManager(
             $c,
             (array) config('auth', []),
         ));
 
-        $this->app->singleton(GateManager::class, static function (ServiceContainer $c): GateManager {
+        $this->singleton(GateManager::class, static function (ServiceContainer $c): GateManager {
             $auth = $c->make(AuthManager::class);
 
             return new GateManager(
@@ -63,7 +63,7 @@ final class AuthServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $registry = $this->app->make(MiddlewareRegistry::class);
+        $registry = $this->make(MiddlewareRegistry::class);
 
         $registry->register([
             'auth' => Authenticate::class,
@@ -85,7 +85,7 @@ final class AuthServiceProvider extends ServiceProvider
     /** Super admin и проверка прав через Gate: `$user->can('post.update')`, `can:post.update`. */
     private function registerGateHooks(): void
     {
-        $gate = $this->app->make(GateManager::class);
+        $gate = $this->make(GateManager::class);
 
         $gate->before(static function (Authenticatable $user): ?bool {
             $role = PermissionRegistrar::superAdminRole();
@@ -106,7 +106,7 @@ final class AuthServiceProvider extends ServiceProvider
     /** Браузер без входа уходит на страницу входа, JSON-клиент получает 401. */
     private function registerUnauthenticatedRenderer(): void
     {
-        $handler = $this->app->make(ExceptionHandlerContract::class);
+        $handler = $this->make(ExceptionHandlerContract::class);
 
         if (!$handler instanceof Handler) {
             return;

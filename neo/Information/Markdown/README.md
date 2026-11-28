@@ -44,7 +44,7 @@ Markdown::flush();                      // очистить кэш, вернёт
 
 ```php
 // в любом service provider (наследник MarkdownServiceProvider или любой другой):
-$registry = $this->app->make(SyntaxRegistry::class);
+$registry = $this->make(SyntaxRegistry::class);
 
 $registry->register(VideoSyntax::class, VideoSyntaxTransfer::class, '/abs/path/video.blade.php');
 ```

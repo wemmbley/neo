@@ -12,9 +12,9 @@ final class CookieServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->loadConfig(base_path('app/Config/Cookie.php'), 'cookie');
-        $this->app->singleton(CookieManager::class, fn () => new CookieManager(
+        $this->singleton(CookieManager::class, fn () => new CookieManager(
             (array) config('cookie', []),
-            $this->app->make(RequestContextContract::class),
+            $this->make(RequestContextContract::class),
         ));
     }
 }

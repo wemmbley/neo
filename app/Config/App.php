@@ -31,6 +31,7 @@ return [
         \Neo\Network\Http\HttpServiceProvider::class,
         \Neo\Network\Cookie\CookieServiceProvider::class,
         \Neo\Network\UDP\UdpServiceProvider::class,
+        \Neo\Network\Http\Client\HttpClientServiceProvider::class,
         \Neo\Information\Cache\Providers\CacheServiceProvider::class,
         \Neo\Information\Logger\Providers\LoggerServiceProvider::class,
         \Neo\Information\Validator\ValidatorServiceProvider::class,
@@ -56,5 +57,6 @@ return [
         \Neo\Network\Http\Facades\URL::class,
         \Neo\Network\Http\Facades\Redirect::class,
         \Neo\Network\Http\Facades\Response::class,
+        \Neo\Network\Http\Client\Facades\Http::class,
     ],
 ];

@@ -47,3 +47,7 @@ No PHP native session functions or `$_SESSION` are used.
 ## HTTP
 
 Роутер, Request/Response, middleware, ядро и сервер описаны в `docs/Specifications/Http Specification.md` (раздел «Реализация»). Защита (CSRF, XSS, CORS, rate limit, заголовки, доверенные прокси) живёт в `neo/Security`.
+
+## HttpClient
+
+HTTP-клиент для запросов на сторонние сервисы (`Http::get()`, `Http::withToken()->post()`), построенный на ext-curl, со строгой проверкой статуса ответа. Описание: `neo/Network/HttpClient/README.MD`.

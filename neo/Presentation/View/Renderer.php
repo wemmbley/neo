@@ -25,6 +25,15 @@ class Renderer
     /** @var array<string, list<string>> имя стека => накопленные куски */
     private array $stacks = [];
 
+    /** @var array<string, string> секции @section (первая объявленная побеждает: дочерняя важнее родительской) */
+    private array $sections = [];
+
+    /** @var list<string> имена открытых @section */
+    private array $sectionOpen = [];
+
+    /** @var list<array{0: string, 1: array}|null> по кадру на выполняемый шаблон: родитель из @extends */
+    private array $extendFrames = [];
+
     /** @var list<string> имена открытых @push */
     private array $pushOpen = [];
 
@@ -231,6 +240,31 @@ class Renderer
         return "\0neo-stack:{$name}\0";
     }
 
+    # @extends / @section / @yield
+
+    public function extendsView(string $view, array $data = []): void
+    {
+        $this->extendFrames[count($this->extendFrames) - 1] = [$view, $data];
+    }
+
+    public function sectionStart(string $name): void
+    {
+        $this->sectionOpen[] = $name;
+        ob_start();
+    }
+
+    public function sectionEnd(): void
+    {
+        $name = array_pop($this->sectionOpen);
+        $content = (string) ob_get_clean();
+        $this->sections[$name] ??= $content;
+    }
+
+    public function yieldSection(string $name, string $default = ''): string
+    {
+        return $this->sections[$name] ?? $default;
+    }
+
     # @slot
 
     public function slotStart(string $name): void
@@ -331,6 +365,7 @@ class Renderer
     {
         $this->loops = $this->pushOpen = $this->slotOpen = $this->fragmentOpen = $this->cacheOpen = [];
         $this->stacks = $this->onceKeys = $this->pendingSlots = $this->fragments = [];
+        $this->sections = $this->sectionOpen = $this->extendFrames = [];
 
         $cache = $this->config->cache;
         $cacheKey = null;
@@ -366,11 +401,16 @@ class Renderer
         ob_start();
         $this->depth++;
         $this->sources[] = $source;
+        $this->extendFrames[] = null;
 
         try {
             $this->run($compiled, $data);
 
-            return (string) ob_get_clean();
+            $output = (string) ob_get_clean();
+            $parent = array_pop($this->extendFrames);
+
+            # Дочерний шаблон: его собственный вывод отбрасываем, рендерим родителя.
+            return $parent === null ? $output : $this->evaluate($parent[0], $parent[1] + $data);
         } catch (Throwable $e) {
             while (ob_get_level() > $level) {
                 ob_end_clean();

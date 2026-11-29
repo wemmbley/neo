@@ -17,6 +17,7 @@ use Neo\Information\Persistence\ORM\Attributes\ObservedBy;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Attributes\Relations\RelationAttribute;
 use Neo\Information\Persistence\ORM\Attributes\Rules;
+use Neo\Information\Persistence\ORM\Attributes\SoftDeletes;
 use Neo\Information\Persistence\ORM\Attributes\UseFactory;
 use Neo\Information\Persistence\ORM\Attributes\Watch;
 use Neo\Information\Persistence\ORM\Model;
@@ -42,6 +43,9 @@ final class ModelMetadata
     public readonly string $primaryProperty;
     public readonly string $primaryColumn;
     public readonly ?string $factory;
+
+    /** Колонка мягкого удаления (#[SoftDeletes]) или null. */
+    public readonly ?string $softDeleteColumn;
 
     /** @var array<string, Field> свойство => поле */
     public array $fields = [];
@@ -113,6 +117,11 @@ final class ModelMetadata
         }
 
         $this->primaryColumn = isset($this->fields[$pk]) ? $this->fields[$pk]->column : $pk;
+
+        $soft = $this->classAttribute($ref, SoftDeletes::class);
+        $this->softDeleteColumn = $soft === null
+            ? null
+            : (isset($this->fields[$soft->property]) ? $this->fields[$soft->property]->column : Str::snake($soft->property));
 
         foreach ($ref->getAttributes(ObservedBy::class) as $a) {
             array_push($this->observers, ...(array) $a->newInstance()->observers);

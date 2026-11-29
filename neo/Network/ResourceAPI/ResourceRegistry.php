@@ -44,6 +44,15 @@ final class ResourceRegistry
         $this->byModel[$resource->modelClass()] ??= $resource;
     }
 
+    /**
+     * Привязать ресурс к модели БЕЗ адреса и маршрутов. Для внутренних реестров (админка):
+     * связи в фильтрах и сортировке работают, а API и ownsPath() об этом ничего не знают.
+     */
+    public function registerModel(ResourceAPI $resource): void
+    {
+        $this->byModel[$resource->modelClass()] ??= $resource;
+    }
+
     public function registerDocumentation(string $uri): void
     {
         $uri = self::normalize($uri);

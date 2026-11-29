@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('password');
             $table->string('remember_token', 100)->nullable();
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 };

@@ -13,14 +13,14 @@ class RolesAndPermissionsSeeder extends Seeder
 {
     public function run(): void
     {
-        foreach (['user.read', 'user.update', 'user.delete'] as $name) {
+        foreach (['user.read', 'user.create', 'user.update', 'user.delete'] as $name) {
             Permission::findOrCreate($name);
         }
 
         Role::findOrCreate('user');
         Role::findOrCreate('admin')
             ->givePermissionTo(
-                'user.read', 'user.update', 'user.delete'
+                'user.read', 'user.create', 'user.update', 'user.delete'
             );
     }
 }

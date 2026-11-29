@@ -148,8 +148,18 @@ final class HttpServiceProvider extends ServiceProvider
             SubstituteBindings::class,
         ]));
 
+        # Админка: стек web + свой лимитер (DataTable и формы делают куда больше запросов, чем API).
+        $registry->group('admin', [
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            VerifyCsrfToken::class,
+            'throttle:admin',
+            SubstituteBindings::class,
+        ]);
+
         foreach ((array) config('http.middleware.groups', []) as $name => $middleware) {
-            if (!in_array($name, ['web', 'api'], true)) {
+            if (!in_array($name, ['web', 'api'], true)) {  # admin можно переопределить в конфиге
                 $registry->group((string) $name, (array) $middleware);
             }
         }
@@ -182,6 +192,10 @@ final class HttpServiceProvider extends ServiceProvider
 
         if ($limiter->limiter('api') === null) {
             $limiter->for('api', static fn (Request $request): Limit => Limit::perMinute((int) config('http.api_rate_limit', 60))->by($request->ip()));
+        }
+
+        if ($limiter->limiter('admin') === null) {
+            $limiter->for('admin', static fn (Request $request): Limit => Limit::perMinute((int) config('http.admin_rate_limit', 600))->by($request->ip()));
         }
 
         $this->loadRouteFiles();

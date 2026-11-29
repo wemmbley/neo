@@ -71,12 +71,17 @@ final class AuthServiceProvider extends ServiceProvider
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'role_or_permission' => RoleOrPermissionMiddleware::class,
-            'admin' => Admin::class,
+            'admin.role' => Admin::class,  # «admin» занято группой middleware админки
         ]);
 
         # После StartSession: ResolveUser учит $request->user() работать в обеих группах.
         $registry->appendToGroup('web', ResolveUser::class);
         $registry->appendToGroup('api', ResolveUser::class);
+        # Админка использует отдельную группу (web-стек + собственный лимитер),
+        # поэтому ResolveUser нужно подключить и сюда. Иначе Request::user()
+        # всегда возвращает null после успешного входа, и AdminAccess снова
+        # отправляет пользователя на /admin/login.
+        $registry->appendToGroup('admin', ResolveUser::class);
 
         $this->registerGateHooks();
         $this->registerUnauthenticatedRenderer();

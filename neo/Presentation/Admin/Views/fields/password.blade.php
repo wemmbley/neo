@@ -1,0 +1,11 @@
+<div class="mb-5">
+    <label class="mb-1 block text-sm font-medium text-[#52606d]">{{ $field->label }}@if($field->isRequired()) <span class="text-red-500">*</span>@endif</label>
+    <input type="password" name="{{ $field->inputName }}" autocomplete="new-password" placeholder="{{ $field->placeholder ?? ($field->isRequired() ? '' : 'Оставьте пустым, чтобы не менять') }}"
+           class="w-full rounded-md border border-[#d5dbe5] bg-white px-3 py-2 text-sm outline-none transition focus:border-[#2d7ff9] focus:ring-2 focus:ring-[#2d7ff9]/20 disabled:bg-[#f5f7fa] disabled:text-[#8795a8]">
+    @if($field->help)
+        <p class="mt-1 text-xs text-[#8795a8]">{{ $field->help }}</p>
+    @endif
+    @if($field->errorPath)
+        <p w-for="m in {{ $field->errorPath }}" class="mt-1 text-xs text-red-600">@{{ m }}</p>
+    @endif
+</div>

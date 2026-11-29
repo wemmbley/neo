@@ -21,6 +21,21 @@ final class UserPolicy extends Policy
         return $user->hasPermissionTo('user.read');
     }
 
+    public function create(User $user): bool
+    {
+        return $user->hasPermissionTo('user.create');
+    }
+
+    public function updateAny(User $user): bool
+    {
+        return $user->hasPermissionTo('user.update');
+    }
+
+    public function deleteAny(User $user): bool
+    {
+        return $user->hasPermissionTo('user.delete');
+    }
+
     public function view(User $user, User $target): bool
     {
         return $user->id === $target->id || $user->hasPermissionTo('user.read');

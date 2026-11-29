@@ -41,6 +41,10 @@ final class CsrfTokenManager
         $token = $this->crypt->csrfToken($id, $this->ttl());
         $this->context->set(self::CONTEXT_KEY, [$id, $token]);
 
+        # Токен привязан к id сессии. При lazy-сессии без данных id не сохранится и кука не выдастся,
+        # а следующий запрос получит другой id (419). Пометка делает сессию непустой.
+        $this->session->has('_csrf') || $this->session->put('_csrf', 1);
+
         return $token;
     }
 

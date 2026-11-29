@@ -89,6 +89,16 @@ abstract class Command
         return is_int($code) ? $code : self::SUCCESS;
     }
 
+    /** Вопрос «да/нет» в консоли. Без ввода (CI, закрытый STDIN) возвращает $default. */
+    public function confirm(string $question, bool $default = false): bool
+    {
+        $this->output->line($question . ($default ? ' [Y/n]' : ' [y/N]'));
+
+        $answer = mb_strtolower(trim((string) fgets(STDIN)));
+
+        return $answer === '' ? $default : in_array($answer, ['y', 'yes', 'д', 'да'], true);
+    }
+
     public function getName(): string
     {
         return $this->input->name;

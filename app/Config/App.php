@@ -43,7 +43,9 @@ return [
         \Neo\Information\Faker\FakerServiceProvider::class,
         \Neo\Information\Datetime\DatetimeServiceProvider::class,
         \Neo\Presentation\View\ViewServiceProvider::class,
-        \Neo\Diagnostic\Benchmark\BenchmarkServiceProvider::class,
+        \Neo\Security\AuthServiceProvider::class,
+        \Neo\Presentation\Admin\AdminServiceProvider::class,
+//        \Neo\Diagnostic\Benchmark\BenchmarkServiceProvider::class,
         \App\Providers\AppServiceProvider::class,
     ],
 

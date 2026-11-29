@@ -75,6 +75,17 @@ final class CryptManager
     }
 
     /**
+     * Алиас для удобства.
+     *
+     * @param string $password
+     * @return string
+     */
+    public function password(string $password): string
+    {
+        return $this->hash($password);
+    }
+
+    /**
      * Проверяет пароль по хешу, полученному из {@see hash()}.
      */
     public function verify(string $password, string $hash): bool

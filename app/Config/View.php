@@ -111,6 +111,9 @@ return [
             \Neo\Presentation\View\Directives\MethodDirective::class,
             \Neo\Presentation\View\Directives\CacheDirective::class,
             \Neo\Presentation\View\Directives\DebugDirective::class,
+            \Neo\Presentation\View\Directives\ExtendsDirective::class,
+            \Neo\Presentation\View\Directives\SectionDirective::class,
+            \Neo\Presentation\View\Directives\YieldDirective::class,
         ],
 
         #

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Neo\Foundation\Console\Commands;
+namespace Neo\Diagnostic\Benchmark\Console;
 
 use Neo\Foundation\Console\Commands\Command;
 use RuntimeException;

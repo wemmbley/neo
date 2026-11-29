@@ -64,6 +64,56 @@ class Builder
         return $this->query;
     }
 
+    # ------------------------------------------------------- soft deletes
+
+    /** Скрыть помеченные удалёнными (вызывает Model::query() для моделей с #[SoftDeletes]). */
+    public function applySoftDeleteScope(): static
+    {
+        $column = $this->softColumn();
+
+        if ($column !== null) {
+            $this->query->wheres[] = ['type' => 'null', 'column' => $column, 'boolean' => 'and', 'not' => false, 'soft' => true];
+        }
+
+        return $this;
+    }
+
+    /** Вместе с удалёнными. */
+    public function withTrashed(): static
+    {
+        $this->query->wheres = array_values(array_filter($this->query->wheres, static fn (array $w) => empty($w['soft'])));
+
+        return $this;
+    }
+
+    /** Только удалённые. */
+    public function onlyTrashed(): static
+    {
+        $this->withTrashed();
+        $column = $this->softColumn();
+
+        if ($column === null) {
+            throw new \LogicException(get_class($this->model) . ' не использует #[SoftDeletes].');
+        }
+
+        $this->query->whereNotNull($column);
+
+        return $this;
+    }
+
+    /** Без удалённых (значение по умолчанию; нужно после withTrashed()). */
+    public function withoutTrashed(): static
+    {
+        return $this->withTrashed()->applySoftDeleteScope();
+    }
+
+    private function softColumn(): ?string
+    {
+        $column = $this->model::metadata()->softDeleteColumn;
+
+        return $column === null ? null : $this->model->getTable() . '.' . $column;
+    }
+
     /**
      * Загрузить отношения сразу, одним запросом на отношение.
      *

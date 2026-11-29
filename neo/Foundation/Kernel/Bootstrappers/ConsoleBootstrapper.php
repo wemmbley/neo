@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Neo\Foundation\Kernel\Bootstrappers;
 
+use Neo\Diagnostic\Benchmark\Console\CapacityCommand;
 use Neo\Diagnostic\Testing\Commands\RunTestsCommand;
 use Neo\Foundation\Config\Config;
 use Neo\Foundation\Console\CommandProcessor;
 use Neo\Foundation\Console\Commands\HelpCommand;
-use Neo\Foundation\Console\Commands\CapacityCommand;
 use Neo\Foundation\Console\Output;
 use Neo\Foundation\Kernel\BootstrapperContract;
 use Neo\Foundation\Kernel\Commands\ConfigShowCommand;

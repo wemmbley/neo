@@ -462,8 +462,9 @@ abstract class Model implements JsonSerializable, Stringable
     public static function query(): Builder
     {
         $model = new static();
+        $builder = new Builder($model, $model->getConnection()->table($model->getTable()));
 
-        return new Builder($model, $model->getConnection()->table($model->getTable()));
+        return static::metadata()->softDeleteColumn === null ? $builder : $builder->applySoftDeleteScope();
     }
 
     public function save(): bool
@@ -594,7 +595,29 @@ abstract class Model implements JsonSerializable, Stringable
         return $this->fill($attributes)->save();
     }
 
+    /** Для моделей с #[SoftDeletes] ставит метку удаления, иначе удаляет строку. */
     public function delete(): bool
+    {
+        if (!$this->exists) {
+            return false;
+        }
+
+        if (static::metadata()->softDeleteColumn === null) {
+            return $this->forceDelete();
+        }
+
+        if ($this->fireModelEvent('deleting', true) === false) {
+            return false;
+        }
+
+        $this->writeDeletedAt(date(DateCaster::FORMAT));
+        $this->fireModelEvent('deleted');
+
+        return true;
+    }
+
+    /** Физическое удаление строки (в обход мягкого). */
+    public function forceDelete(): bool
     {
         if (!$this->exists) {
             return false;
@@ -612,6 +635,42 @@ abstract class Model implements JsonSerializable, Stringable
         $this->fireModelEvent('deleted');
 
         return true;
+    }
+
+    /** Вернуть мягко удалённую запись. */
+    public function restore(): bool
+    {
+        if (!$this->exists || static::metadata()->softDeleteColumn === null) {
+            return false;
+        }
+
+        if ($this->fireModelEvent('restoring', true) === false) {
+            return false;
+        }
+
+        $this->writeDeletedAt(null);
+        $this->fireModelEvent('restored');
+
+        return true;
+    }
+
+    public function trashed(): bool
+    {
+        $column = static::metadata()->softDeleteColumn;
+
+        return $column !== null && $this->getAttribute($column) !== null;
+    }
+
+    private function writeDeletedAt(?string $value): void
+    {
+        $column = (string) static::metadata()->softDeleteColumn;
+
+        $this->getConnection()->table($this->getTable())
+            ->where($this->getKeyName(), '=', $this->getKey())
+            ->update([$column => $value]);
+
+        $this->setAttribute($column, $value);
+        $this->syncOriginal();
     }
 
     public function refresh(): static

@@ -32,6 +32,11 @@ return [
     'api_rate_limit' => (int) env('HTTP_API_RATE_LIMIT', 60),
 
     #
+    # Запросов в минуту для лимитера «admin» (группа middleware админки).
+    #
+    'admin_rate_limit' => (int) env('HTTP_ADMIN_RATE_LIMIT', 600),
+
+    #
     # Свои middleware. Ключи необязательны: по умолчанию используются встроенные.
     #
     # 'middleware' => [

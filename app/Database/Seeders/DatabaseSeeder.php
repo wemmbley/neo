@@ -4,11 +4,26 @@ namespace App\Database\Seeders;
 
 use App\Database\Models\User;
 use Neo\Information\Persistence\Database\Seeding\Seeder;
+use Neo\Security\Crypt\Crypt;
 
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        kernel(RolesAndPermissionsSeeder::class)->run();
+
+        $user = User::query()->withTrashed()->where('email', 'admin@admin.com')->first() ?? new User();
+
+        $user->forceFill([
+            'email' => 'admin@admin.com',
+            'password' => Crypt::hash('admin'),
+            'email_verified_at' => date('Y-m-d H:i:s'),
+        ])->save();
+
+        $user->trashed() && $user->restore();
+
+        $user->assignRole('admin');
+
         User::factory(10)->create();
     }
 }

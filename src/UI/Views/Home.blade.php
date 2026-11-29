@@ -101,14 +101,25 @@
     </div>
 
     <!-- Правая часть: авторизация -->
-    <button type="button" class="flex items-center gap-2 py-1.5 px-5 rounded-lg cursor-pointer text-[14px] font-semibold tracking-wide
+    @if(auth()->check())
+        <a href="/admin" class="flex items-center gap-2 py-1.5 px-5 rounded-lg cursor-pointer text-[14px] font-semibold tracking-wide
+                       bg-gradient-to-r from-cyan-500 via-blue-800 to-cyan-500
+                       border border-pink-200/40 text-white
+                       shadow-[0_0_20px_-4px_rgba(0,255,255,0.65)]
+                       transition-all duration-300
+                       hover:from-cyan-300 hover:via-blue-500 hover:to-cyan-300 hover:shadow-[0_0_28px_rgba(0,255,255,0.55)] active:scale-95">
+            Админ панель
+        </a>
+    @else
+        <a href="/admin/login" type="button" class="flex items-center gap-2 py-1.5 px-5 rounded-lg cursor-pointer text-[14px] font-semibold tracking-wide
                        bg-gradient-to-r from-pink-500 via-fuchsia-500 to-orange-400
                        border border-pink-200/40 text-white
                        shadow-[0_0_20px_-4px_rgba(255,95,168,0.65)]
                        transition-all duration-300
                        hover:from-orange-400 hover:via-pink-500 hover:to-fuchsia-500 hover:shadow-[0_0_28px_rgba(255,150,100,0.55)] active:scale-95">
-        Авторизация
-    </button>
+            Авторизация
+        </a>
+    @endif
 </nav>
 
 <!-- Главный блок -->

@@ -21,7 +21,7 @@ class UserResource extends Resource
     public static ?string $label = 'Пользователь';
     public static ?string $pluralLabel = 'Пользователи';
     public static string $icon = 'fa-solid fa-users';
-    public static ?string $group = 'Доступ';
+    public static ?string $group = 'Пользователи';
 
     public function fields(ResourceRequest $request): array
     {

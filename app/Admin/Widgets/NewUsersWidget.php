@@ -11,7 +11,7 @@ use Neo\Presentation\Admin\Widgets\Widget;
 /** Новые пользователи за выбранный период дашборда. */
 class NewUsersWidget extends Widget
 {
-    protected string $view = 'admin.widgets.new-users';
+    protected string $view = 'admin.widgets.NewUsers';
 
     public function data(Admin $admin): array
     {

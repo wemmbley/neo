@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Admin;
+namespace App\Admin\Dashboards;
 
 use App\Admin\Widgets\NewUsersWidget;
 use App\Admin\Widgets\TotalUsersWidget;

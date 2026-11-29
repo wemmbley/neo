@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Admin;
+namespace App\Admin\Resources;
 
 use Neo\Presentation\Admin\Fields\ID;
 use Neo\Presentation\Admin\Fields\Text;

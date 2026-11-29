@@ -66,7 +66,7 @@ abstract class Widget implements Renderable
         $id = $admin->nextWidgetId();
         $this->resolved = $this->data($admin);
 
-        $inner = (string) view($this->view, ['admin' => $admin, 'widget' => $this] + $this->resolved);
+        $inner = view($this->view, ['admin' => $admin, 'widget' => $this] + $this->resolved);
         $admin->rememberWidget($id, $inner);
 
         return '<div data-admin-widget="' . $id . '" class="' . htmlspecialchars(implode(' ', $this->classes), ENT_QUOTES, 'UTF-8') . '">' . $inner . '</div>';

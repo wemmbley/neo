@@ -13,13 +13,13 @@ return [
     #
     # Где лежат ресурсы приложения (*Resource.php) и их пространство имён.
     #
-    'path' => base_path('app/Admin'),
-    'namespace' => 'App\\Admin',
+    'path' => base_path('app/Admin/Resources'),
+    'namespace' => 'App\\Admin\\Resources\\',
 
     #
     # Класс дашборда (наследник Neo\Presentation\Admin\Dashboard) или null — без дашборда.
     #
-    'dashboard' => 'App\\Admin\\Dashboard',
+    'dashboard' => 'App\\Admin\\Dashboards\\Dashboard',
 
     #
     # Гвард аутентификации (null — гвард по умолчанию) и поле логина на странице входа.
@@ -42,7 +42,7 @@ return [
     #
     # Где искать модель, если у ресурса не задан $model (PostResource => Post).
     #
-    'models_namespaces' => ['App\\Database\\Models\\', 'App\\Models\\'],
+    'models_namespaces' => ['App\\Database\\Models\\'],
 
     #
     # Лимитер попыток входа: попыток в минуту с одного IP.

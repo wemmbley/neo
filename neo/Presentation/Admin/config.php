@@ -19,7 +19,7 @@ return [
     #
     # Класс дашборда (наследник Neo\Presentation\Admin\Dashboard) или null — без дашборда.
     #
-    'dashboard' => 'App\\Admin\\Dashboard',
+    'dashboard' => 'App\\Admin\\Dashboards\\Dashboard',
 
     #
     # Гвард аутентификации (null — гвард по умолчанию) и поле логина на странице входа.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Admin;
+namespace App\Admin\Resources;
 
 use App\Database\Models\User;
 use Neo\Presentation\Admin\Fields\DateTime;

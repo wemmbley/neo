@@ -43,6 +43,9 @@ class DatabaseManager
     /** @var list<Closure(string, array, float): void> */
     private array $listeners = [];
 
+    /** @var Closure(float): void|null наблюдатель ожидания слота пула (мониторинг) */
+    private ?Closure $poolWaitObserver = null;
+
     /** @param array{default?: string, pool?: array, connections?: array<string, array>} $config */
     public function __construct(private array $config, private readonly Connector $connector = new Connector()) {}
 
@@ -92,6 +95,20 @@ class DatabaseManager
         }
     }
 
+    /**
+     * Наблюдатель времени ожидания свободного соединения из пула (секунды): для текущих и будущих пулов.
+     *
+     * @param Closure(float): void|null $observer
+     */
+    public function observePoolWait(?Closure $observer): void
+    {
+        $this->poolWaitObserver = $observer;
+
+        foreach ($this->pools as $pool) {
+            $pool->observeWait($observer);
+        }
+    }
+
     // ------------------------------------------------------------------
     // Жизненный цикл воркера (вызывает Lifecycle, см. DatabaseServiceProvider)
     // ------------------------------------------------------------------
@@ -108,7 +125,7 @@ class DatabaseManager
 
     /**
      * Подгоняет размер пула под лимит соединений сервера MySQL. Вызывается один раз в master-процессе
-     * до запуска воркеров (`php cli serve --swoole`).
+     * до запуска воркеров (`php cli serve:swoole`).
      *
      * Пул создаётся в КАЖДОМ воркере, поэтому на сервер приходит `workers × pool.max` соединений.
      * Если это больше `max_connections`, клиенты получают «Too many connections». Здесь максимум
@@ -286,6 +303,8 @@ class DatabaseManager
                 }
             },
         );
+
+        $pool->observeWait($this->poolWaitObserver);
 
         # Фоновая чистка простаивающих соединений (в sync-рантайме таймеров нет, вызов ничего не делает).
         $pool->startReaper();

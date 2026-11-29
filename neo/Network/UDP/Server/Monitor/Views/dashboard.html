@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neo Monitor</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#14171c;--mut:#6b7280;--line:#e5e7eb;--a:#2563eb;--b:#16a34a;--c:#d97706;--d:#dc2626;--e:#7c3aed}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#161b22;--fg:#e6e9ee;--mut:#8b95a5;--line:#262d38;--a:#60a5fa;--b:#4ade80;--c:#fbbf24;--d:#f87171;--e:#a78bfa}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+header h1{font-size:16px;margin:0}.sp{flex:1}.pill{padding:2px 9px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mut)}
+.pill.ok{color:var(--b);border-color:var(--b)}.pill.bad{color:var(--d);border-color:var(--d)}
+button{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+main{padding:16px 20px;display:grid;gap:14px;max-width:1500px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card .l{color:var(--mut);font-size:12px}.card .v{font-size:24px;font-weight:600;font-variant-numeric:tabular-nums}.card .s{color:var(--mut);font-size:12px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:14px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;overflow:hidden}
+.panel h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+canvas{width:100%;height:150px;display:block}.leg{display:flex;gap:12px;font-size:12px;color:var(--mut);margin-top:4px;flex-wrap:wrap}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:600;cursor:pointer;user-select:none}
+th:first-child,td:first-child{text-align:left}td.l{text-align:left}tr:hover td{background:color-mix(in srgb,var(--a) 6%,transparent)}
+.bar{display:flex;height:8px;border-radius:4px;overflow:hidden;min-width:90px;background:var(--line)}
+.bar span{display:block}.hint{display:inline-block;margin-left:4px;padding:0 6px;border-radius:4px;font-size:11px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.hint.r{background:color-mix(in srgb,var(--d) 18%,transparent);color:var(--d)}
+.cores{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px}
+.core{font-size:11px;color:var(--mut)}.core div{height:36px;background:var(--line);border-radius:4px;position:relative;overflow:hidden}.core b{position:absolute;left:0;right:0;bottom:0;background:var(--a)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}.empty{color:var(--mut);padding:8px 0}
+.sql{max-width:520px;overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+<header>
+  <h1>Neo Monitor</h1><span class="pill" id="conn">подключение…</span><span class="pill" id="mode">idle</span>
+  <span class="sp"></span><span class="pill" id="up"></span><button id="reset" title="Сбросить SQL и медленные запросы">Сброс</button>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="l">RPS</div><div class="v" id="rps">0</div><div class="s" id="rps10"></div></div>
+    <div class="card"><div class="l">Запросов к БД / с</div><div class="v" id="qps">0</div><div class="s" id="qpr"></div></div>
+    <div class="card"><div class="l">Задержка p50 / p95 / p99, мс</div><div class="v" id="lat">0</div><div class="s" id="avg"></div></div>
+    <div class="card"><div class="l">Ошибки 5xx / с</div><div class="v" id="err">0</div><div class="s" id="errs"></div></div>
+    <div class="card"><div class="l">CPU</div><div class="v" id="cpu">n/a</div><div class="s" id="load"></div></div>
+    <div class="card"><div class="l">ОЗУ</div><div class="v" id="mem">n/a</div><div class="s" id="memd"></div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h2>RPS и запросы к БД</h2><canvas id="c1"></canvas><div class="leg"><span><i style="background:var(--a)"></i>RPS</span><span><i style="background:var(--e)"></i>QPS (БД)</span></div></div>
+    <div class="panel"><h2>Задержка, мс</h2><canvas id="c2"></canvas><div class="leg"><span><i style="background:var(--b)"></i>p50</span><span><i style="background:var(--c)"></i>p95</span><span><i style="background:var(--d)"></i>p99</span></div></div>
+    <div class="panel"><h2>CPU и ОЗУ, %</h2><canvas id="c3"></canvas><div class="leg"><span><i style="background:var(--a)"></i>CPU</span><span><i style="background:var(--e)"></i>ОЗУ</span></div></div>
+    <div class="panel"><h2>Ядра</h2><div class="cores" id="cores"></div></div>
+  </div>
+  <div class="panel"><h2>Маршруты (окно 10 с) <span class="pill" id="rhint" style="text-transform:none"></span></h2><div class="scroll"><table id="routes"></table></div>
+    <div class="leg"><span><i style="background:var(--a)"></i>БД</span><span><i style="background:var(--c)"></i>ожидание пула</span><span><i style="background:var(--e)"></i>view</span><span><i style="background:var(--d)"></i>http</span><span><i style="background:var(--b)"></i>остальное (PHP)</span></div></div>
+  <div class="grid2">
+    <div class="panel"><h2>Процессы приложения</h2><div class="scroll"><table id="procs"></table></div></div>
+    <div class="panel"><h2>Топ процессов системы по CPU</h2><div class="scroll"><table id="top"></table></div></div>
+  </div>
+  <div class="grid2">
+    <div class="panel"><h2>Медленные запросы</h2><div class="scroll"><table id="slow"></table></div></div>
+    <div class="panel"><h2>SQL по суммарному времени</h2><div class="scroll"><table id="sql"></table></div></div>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const HINTS={pool:['ждёт соединение из пула БД','r'],db:['упирается в БД',''],'n+1':['много запросов на запрос (N+1?)','r'],cpu:['CPU PHP',''],wait:['ожидание вне БД: sleep, файлы, внешний сервис (CPU почти не тратится)',''],php:['время вне БД: CPU или блокирующий I/O',''],tail:['длинный хвост p99',''],errors:['ошибки 5xx','r']};
+const fmtB=n=>n==null?'—':n>=2**30?(n/2**30).toFixed(1)+' ГБ':n>=2**20?(n/2**20).toFixed(0)+' МБ':(n/1024).toFixed(0)+' КБ';
+let series=[],snap=null,sort={k:'rps',d:-1};
+function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
+function chart(id,lines,fixedMax){
+  const c=$(id),r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;
+  const x=c.getContext('2d');x.scale(r,r);x.clearRect(0,0,w,h);
+  let max=fixedMax||1;if(!fixedMax)for(const l of lines)for(const p of l.d)if(p!=null&&p>max)max=p;max*=1.1;
+  x.strokeStyle=css('--line');x.fillStyle=css('--mut');x.font='11px system-ui';x.lineWidth=1;
+  for(let i=0;i<=3;i++){const y=h-14-(h-24)*i/3;x.beginPath();x.moveTo(34,y);x.lineTo(w,y);x.stroke();x.fillText((max*i/3).toFixed(max<10?1:0),0,y+3)}
+  for(const l of lines){x.strokeStyle=css(l.c);x.lineWidth=1.6;x.beginPath();let s=false;
+    l.d.forEach((p,i)=>{if(p==null){s=false;return}const px=34+(w-34)*i/Math.max(1,l.d.length-1),py=h-14-(h-24)*p/max;s?x.lineTo(px,py):x.moveTo(px,py);s=true});x.stroke()}
+}
+function draw(){
+  chart('c1',[{c:'--a',d:series.map(p=>p.rps)},{c:'--e',d:series.map(p=>p.qps)}]);
+  chart('c2',[{c:'--b',d:series.map(p=>p.p50)},{c:'--c',d:series.map(p=>p.p95)},{c:'--d',d:series.map(p=>p.p99)}]);
+  chart('c3',[{c:'--a',d:series.map(p=>p.cpu)},{c:'--e',d:series.map(p=>p.mem)}],100);
+}
+function table(el,head,rows,empty){
+  $(el).innerHTML=rows.length?'<thead><tr>'+head.map(h=>`<th ${h.k?`data-k="${h.k}"`:''}>${h.t}</th>`).join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody>':`<tr><td class="empty">${empty}</td></tr>`;
+}
+function render(s){
+  snap=s;const p=s.point||{};
+  $('rps').textContent=p.rps??0;$('rps10').textContent='среднее за 10 с: '+s.rps10;
+  $('qps').textContent=p.qps??0;$('qpr').textContent=p.rps?('на запрос: '+(p.qps/p.rps).toFixed(1)):'';
+  $('lat').textContent=[p.p50,p.p95,p.p99].map(v=>(v??0).toFixed(1)).join(' / ');$('avg').textContent='среднее: '+(p.avg??0)+' мс';
+  $('err').textContent=p.err??0;$('errs').textContent='всего запросов: '+s.counters.requests;
+  const sy=s.system;$('cpu').textContent=sy.cpu==null?'n/a':sy.cpu.toFixed(0)+'%';$('load').textContent=sy.load?'load '+sy.load.join(' / '):'источник: '+sy.probe;
+  if(sy.mem){$('mem').textContent=(sy.mem.used/sy.mem.total*100).toFixed(0)+'%';$('memd').textContent=fmtB(sy.mem.used)+' из '+fmtB(sy.mem.total)}
+  $('mode').textContent={sync:'sync',swoole:'swoole',mixed:'mixed',idle:'нет запросов'}[s.mode]||s.mode;
+  $('up').textContent='демон: '+Math.round(s.uptime)+' с';
+  $('cores').innerHTML=sy.cores.map((v,i)=>`<div class="core">#${i} ${v.toFixed(0)}%<div><b style="height:${v}%"></b></div></div>`).join('')||'<div class="empty">нет данных</div>';
+  const rows=[...s.routes].sort((a,b)=>(a[sort.k]>b[sort.k]?1:-1)*sort.d);
+  table('routes',[{t:'Маршрут',k:'route'},{t:'RPS',k:'rps'},{t:'сред.',k:'avg'},{t:'p50',k:'p50'},{t:'p95',k:'p95'},{t:'p99',k:'p99'},{t:'макс.',k:'max'},{t:'SQL/запр.',k:'qpr'},{t:'БД %',k:'db'},{t:'пул %',k:'pool'},{t:'CPU %',k:'cpu'},{t:'5xx %',k:'err'},{t:'время'},{t:'причины'}],
+    rows.map(r=>`<tr><td class="mono">${esc(r.route)}</td><td>${r.rps}</td><td>${r.avg}</td><td>${r.p50}</td><td>${r.p95}</td><td>${r.p99}</td><td>${r.max}</td><td>${r.qpr}</td><td>${r.db}</td><td>${r.pool}</td><td>${r.cpu??'—'}</td><td>${r.err}</td>
+    <td><div class="bar" title="БД ${r.db}% · пул ${r.pool}% · view ${r.view}% · http ${r.http}% · остальное ${r.other}%"><span style="width:${r.db}%;background:var(--a)"></span><span style="width:${r.pool}%;background:var(--c)"></span><span style="width:${r.view}%;background:var(--e)"></span><span style="width:${r.http}%;background:var(--d)"></span><span style="width:${r.other}%;background:var(--b)"></span></div></td>
+    <td class="l">${r.hints.map(h=>`<span class="hint ${HINTS[h]?.[1]}" title="${esc(HINTS[h]?.[0])}">${esc(h)}</span>`).join('')}</td></tr>`),'Пока нет запросов. Откройте приложение или запустите нагрузку.');
+  $('rhint').textContent='подсказки — эвристика, куда смотреть';
+  const wk=s.processes;
+  table('procs',[{t:'PID'},{t:'роль'},{t:'CPU %'},{t:'RSS'},{t:'потоки'},{t:'запросов'},{t:'lag, мс'},{t:'корутины'},{t:'пул БД'}],
+    wk.map(w=>{const x=s.workers.find(k=>k.pid===w.pid)||{};const pool=x.pool?`${x.pool.leased}/${x.pool.max}`:'—';
+      return `<tr><td>${w.pid}</td><td class="l">${esc(w.role)}</td><td>${w.cpu}</td><td>${fmtB(w.rss)}</td><td>${w.threads}</td><td>${x.reqs??'—'}</td><td>${x.kind==='swoole'?(x.lag_us/1000).toFixed(1):'—'}</td><td>${x.kind==='swoole'?x.coroutines:'—'}</td><td>${pool}</td></tr>`}),'Нет данных о процессах (воркеры ещё не присылали метрики или нет источника ОС).');
+  table('top',[{t:'PID'},{t:'процесс'},{t:'CPU %'},{t:'RSS'}],sy.top.map(t=>`<tr><td>${t.pid}</td><td class="l">${esc(t.name)}</td><td>${t.cpu}</td><td>${fmtB(t.rss)}</td></tr>`),'Нет данных.');
+  table('slow',[{t:'время'},{t:'маршрут'},{t:'мс'},{t:'БД мс'},{t:'пул мс'},{t:'CPU мс'},{t:'SQL'},{t:'статус'}],
+    s.slow.map(q=>`<tr><td>${new Date(q.t*1000).toLocaleTimeString()}</td><td class="mono l">${esc(q.route)}</td><td>${q.ms}</td><td>${q.db_ms}</td><td>${q.pool_ms}</td><td>${q.cpu_ms}</td><td>${q.queries}</td><td>${q.status||'прервано'}</td></tr>`
+      +(q.sql.length?`<tr><td></td><td colspan="7" class="mono l sql" title="${esc(q.sql.map(x=>x.ms+' мс: '+x.sql).join('\n'))}">${esc(q.sql[0].ms+' мс: '+q.sql[0].sql)}</td></tr>`:'')),'Медленных запросов нет.');
+  table('sql',[{t:'SQL'},{t:'раз'},{t:'всего, мс'},{t:'сред.'},{t:'макс.'}],s.sql.map(q=>`<tr><td class="mono l sql" title="${esc(q.sql)}">${esc(q.sql)}</td><td>${q.count}</td><td>${q.total_ms}</td><td>${q.avg_ms}</td><td>${q.max_ms}</td></tr>`),'Запросов к БД ещё не было.');
+}
+document.addEventListener('click',e=>{const th=e.target.closest('#routes th[data-k]');if(!th)return;const k=th.dataset.k;sort={k,d:sort.k===k?-sort.d:-1};if(snap)render(snap)});
+$('reset').onclick=()=>fetch('/api/reset',{method:'POST'});
+function connect(){
+  const es=new EventSource('/events');
+  es.onopen=()=>{$('conn').textContent='онлайн';$('conn').className='pill ok'};
+  es.onerror=()=>{$('conn').textContent='нет связи';$('conn').className='pill bad'};
+  es.addEventListener('init',e=>{const d=JSON.parse(e.data);series=d.series;render(d.snapshot);draw()});
+  es.addEventListener('tick',e=>{const d=JSON.parse(e.data);if(d.point){series.push(d.point);if(series.length>300)series.shift()}render(d);draw()});
+}
+addEventListener('resize',draw);connect();
+</script>
+</body>
+</html>

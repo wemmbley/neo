@@ -157,7 +157,7 @@ class ValidateCommand extends Command
         }
 
         if (extension_loaded('swoole') || extension_loaded('openswoole')) {
-            $this->pass('Swoole/OpenSwoole доступен: работает php cli serve --swoole');
+            $this->pass('Swoole/OpenSwoole доступен: работает php cli serve:swoole');
         } else {
             $this->pass('Swoole не установлен (необязателен: php cli serve работает без него)');
         }

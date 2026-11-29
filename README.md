@@ -31,7 +31,7 @@ Laravel себе скромно добавляет лишь 200 от числа 
 
 ## ⚙️⛓️‍Runtime
 - Базовый рантайм синхронного PHP по умолчанию.
-- Swoole Runtime: 'php cli serve --swoole'.
+- Swoole Runtime: 'php cli serve:swoole'.
 - Возможность делать другие async рантаймы. 
 - Coroutines, Background, Streaming, Threads.
 - State Reset, Context, Async IO, DB Pool.

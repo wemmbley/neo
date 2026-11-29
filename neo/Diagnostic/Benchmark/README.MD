@@ -13,7 +13,7 @@
 php cli migrate                      # создаст bench_users, bench_posts, bench_comments, bench_counters, bench_events
 php cli benchmark:seed --users=10000 --posts=100000 --comments=500000
 php cli benchmark:run --n=200        # замер в консоли, без HTTP
-php cli serve --swoole
+php cli serve:swoole
 curl http://127.0.0.1:8000/benchmark          # список сценариев
 curl http://127.0.0.1:8000/benchmark/stats    # окружение, пул соединений, размеры таблиц
 ```

@@ -20,7 +20,7 @@ use Throwable;
 /**
  * Необязательный ускоритель: HTTP-сервер на Swoole или OpenSwoole. Весь движок работает и без него
  * (классический SAPI через public/index.php, тот же HttpKernel); этот класс подключается ТОЛЬКО
- * командой `php cli serve --swoole` и требует расширение swoole/openswoole.
+ * командой `php cli serve:swoole` и требует расширение swoole/openswoole.
  *
  * Жизненный цикл (docs/Specifications/Runtime Specification.md):
  *
@@ -63,7 +63,7 @@ final class SwooleServer implements ServerContract
     public function start(): void
     {
         if (!SwooleApi::available()) {
-            throw new RuntimeException('Расширение swoole не установлено. Движок работает и без него: запустите `php cli serve` без --swoole.');
+            throw new RuntimeException('Расширение swoole не установлено. Движок работает и без него: запустите `php cli serve`.');
         }
 
         $ssl = isset($this->options['ssl_cert'], $this->options['ssl_key']);

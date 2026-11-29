@@ -4,6 +4,9 @@ app/Storage/Logs/*
 app/Storage/Cache/*
 app/Storage/Sessions/*
 app/Storage/Private/cache
+app/Storage/Monitor/metrics.sqlite
+app/Storage/Monitor/metrics.sqlite-shm
+app/Storage/Monitor/metrics.sqlite-wal
 siteinfo.txt
 public/.user.ini
 app/Database/Database.sqlite-shm

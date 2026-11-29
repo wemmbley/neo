@@ -7,6 +7,7 @@ namespace Neo\Network\Http;
 use Closure;
 use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
+use Neo\Network\Http\Contracts\RequestObserverContract;
 use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Http\Routing\MiddlewareRegistry;
 use Neo\Network\Http\Routing\Pipeline;
@@ -27,6 +28,9 @@ class HttpKernel
     /** @var list<Closure(Request, Response): void> */
     protected array $terminating = [];
 
+    /** Наблюдатель запросов (мониторинг); null = без накладных расходов. */
+    protected ?RequestObserverContract $observer = null;
+
     public function __construct(
         protected readonly ServiceContainer $container,
         protected readonly Router $router,
@@ -43,15 +47,36 @@ class HttpKernel
      */
     public function serve(Request $request, Closure $emit): void
     {
+        $observer = $this->observer;
+        $token = $observer?->begin();
+        $response = null;
+
         $this->context->enter($request, new Response());
 
         try {
             $response = $this->handle($request);
             $emit($response);
+
+            if ($token !== null) {
+                $observer->emitted($token);
+            }
+
             $this->terminate($request, $response);
         } finally {
             $this->context->leave();
+
+            if ($token !== null) {
+                $observer->finished($token, $request, $response);
+            }
         }
+    }
+
+    /** Подключает наблюдателя запросов (или отключает, если null). */
+    public function observe(?RequestObserverContract $observer): static
+    {
+        $this->observer = $observer;
+
+        return $this;
     }
 
     /**

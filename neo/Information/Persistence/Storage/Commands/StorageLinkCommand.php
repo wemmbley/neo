@@ -14,7 +14,7 @@ class StorageLinkCommand extends Command
 
     public function handle(): int
     {
-        if (config('app::os') === 'win') {
+        if (config('app.os') === 'win') {
             $this->error('На Windows линковка недоступна.');
 
             return 0;

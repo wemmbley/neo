@@ -10,7 +10,7 @@ use Neo\Network\UDP\Address;
 /**
  * Выбирает транспорт в момент вызова: внутри корутины Swoole корутинный сокет,
  * во всех остальных случаях блокирующий. Один и тот же UdpClient годится и для
- * `php index.php`, и для `php cli serve --swoole`.
+ * `php index.php`, и для `php cli serve:swoole`.
  */
 final class AutoTransport implements UdpTransport
 {

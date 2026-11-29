@@ -205,10 +205,10 @@ HTTP-адаптер: принял Request, вызвал сценарий и пр
 | Среда                           | Как запускается                                                                   | Что нужно                   |
 |---------------------------------|-----------------------------------------------------------------------------------|-----------------------------|
 | FPM / Apache / `php -S`         | `public/index.php` → `Bootstrap::run()` → `Kernel::run()` → `HttpKernel::serve()` | ничего, расширения не нужны |
-| Сервер для разработки           | `php cli serve` (встроенный сервер PHP, статика отдаётся сервером)                | ничего                      |
-| Swoole (опционально, ускорение) | `php cli serve --swoole` → `Neo\Network\Http\Server\SwooleServer`                 | расширение `swoole`         |
+| Сервер для разработки           | `php cli serve` (сервер на сокетах PHP, статика отдаётся сервером)                | ничего                      |
+| Swoole (опционально, ускорение) | `php cli serve:swoole` → `Neo\Network\Http\Server\SwooleServer`                 | расширение `swoole`         |
 
-Движок целиком работает без Swoole. Класс `SwooleServer` подключается только командой `serve --swoole`.
+Движок целиком работает без Swoole. Класс `SwooleServer` подключается только командой `serve:swoole`.
 `Kernel` про HTTP ничего не знает: HTTP-модуль вешает свой обработчик через `Kernel::runUsing()`.
 Будущие серверы (UDP для STUN/TURN) живут рядом: `Neo\Network\Udp\Server`.
 

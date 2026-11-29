@@ -392,7 +392,7 @@ interface AsyncIO
 | Универсальный пул (`Pool`, `PoolOptions`) на каналах рантайма | `Runtime/Pool/` |
 | HTTP-сервер: воркер-lifecycle, один запрос = одна корутина | `neo/Network/Http/Server/SwooleServer.php` |
 
-Запуск: `php cli serve --swoole` (настройки в `app/Config/Runtime.php`).
+Запуск: `php cli serve:swoole` (настройки в `app/Config/Runtime.php`).
 
 ### Правила изоляции (что гарантирует движок)
 

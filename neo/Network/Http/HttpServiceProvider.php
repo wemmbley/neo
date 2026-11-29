@@ -11,10 +11,12 @@ use Neo\Network\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Neo\Network\Cookie\Middleware\EncryptCookies;
 use Neo\Network\Http\Console\RouteListCommand;
 use Neo\Network\Http\Console\ServeCommand;
+use Neo\Network\Http\Console\ServeSwooleCommand;
 use Neo\Network\Http\Context\RequestContext;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
 use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Http\Contracts\RequestContract;
+use Neo\Network\Http\Contracts\RequestObserverContract;
 use Neo\Network\Http\Exceptions\Handler;
 use Neo\Network\Http\Foundation\Middleware\ConvertEmptyStringsToNull;
 use Neo\Network\Http\Foundation\Middleware\HandleCors;
@@ -88,13 +90,22 @@ final class HttpServiceProvider extends ServiceProvider
             $c->make(Redirector::class),
         ));
 
-        $this->singleton(HttpKernel::class, static fn (ServiceContainer $c): HttpKernel => new HttpKernel(
-            $c,
-            $c->make(Router::class),
-            $c->make(MiddlewareRegistry::class),
-            $c->make(RequestContextContract::class),
-            $c->make(ExceptionHandlerContract::class),
-        ));
+        $this->singleton(HttpKernel::class, static function (ServiceContainer $c): HttpKernel {
+            $kernel = new HttpKernel(
+                $c,
+                $c->make(Router::class),
+                $c->make(MiddlewareRegistry::class),
+                $c->make(RequestContextContract::class),
+                $c->make(ExceptionHandlerContract::class),
+            );
+
+            # Мониторинг подключается, только если его провайдер зарегистрировал наблюдателя (monitor.enabled).
+            if ($c->has(RequestObserverContract::class)) {
+                $kernel->observe($c->make(RequestObserverContract::class));
+            }
+
+            return $kernel;
+        });
 
         # php index.php / FPM: Kernel::run() после boot() обрабатывает один запрос.
         # В консоли run() не вызывается, а чистый CLI SAPI пропускаем на всякий случай.
@@ -108,7 +119,7 @@ final class HttpServiceProvider extends ServiceProvider
             $kernel->make(HttpKernel::class)->serve(Request::capture(), $emitter->emit(...));
         });
 
-        $this->commands([ServeCommand::class, RouteListCommand::class]);
+        $this->commands([ServeCommand::class, ServeSwooleCommand::class, RouteListCommand::class]);
     }
 
     public function boot(): void
@@ -148,18 +159,8 @@ final class HttpServiceProvider extends ServiceProvider
             SubstituteBindings::class,
         ]));
 
-        # Админка: стек web + свой лимитер (DataTable и формы делают куда больше запросов, чем API).
-        $registry->group('admin', [
-            EncryptCookies::class,
-            AddQueuedCookiesToResponse::class,
-            StartSession::class,
-            VerifyCsrfToken::class,
-            'throttle:admin',
-            SubstituteBindings::class,
-        ]);
-
         foreach ((array) config('http.middleware.groups', []) as $name => $middleware) {
-            if (!in_array($name, ['web', 'api'], true)) {  # admin можно переопределить в конфиге
+            if (!in_array($name, ['web', 'api'], true)) {
                 $registry->group((string) $name, (array) $middleware);
             }
         }
@@ -192,10 +193,6 @@ final class HttpServiceProvider extends ServiceProvider
 
         if ($limiter->limiter('api') === null) {
             $limiter->for('api', static fn (Request $request): Limit => Limit::perMinute((int) config('http.api_rate_limit', 60))->by($request->ip()));
-        }
-
-        if ($limiter->limiter('admin') === null) {
-            $limiter->for('admin', static fn (Request $request): Limit => Limit::perMinute((int) config('http.admin_rate_limit', 600))->by($request->ip()));
         }
 
         $this->loadRouteFiles();

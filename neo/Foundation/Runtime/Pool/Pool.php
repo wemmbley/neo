@@ -39,6 +39,9 @@ final class Pool implements PoolContract
 
     private readonly RuntimeContract $runtime;
 
+    /** @var Closure(float): void|null получает, сколько секунд acquire() ждал свободный слот (мониторинг) */
+    private ?Closure $waitObserver = null;
+
     public function __construct(
         private readonly Closure $factory,
         private readonly PoolOptions $options,
@@ -65,6 +68,10 @@ final class Pool implements PoolContract
 
         $startedAt = microtime(true);
         $entry = $this->slots->pop($this->options->acquireTimeout);
+
+        if ($this->waitObserver !== null) {
+            ($this->waitObserver)(microtime(true) - $startedAt);
+        }
 
         if (!$entry instanceof PoolEntry) {
             # pop() возвращает false и по таймауту, и сразу, если канал закрыт: фактическое время ожидания
@@ -263,6 +270,12 @@ final class Pool implements PoolContract
         }
 
         $this->reaper = 0;
+    }
+
+    /** @param Closure(float): void|null $observer */
+    public function observeWait(?Closure $observer): void
+    {
+        $this->waitObserver = $observer;
     }
 
     public function stats(): array

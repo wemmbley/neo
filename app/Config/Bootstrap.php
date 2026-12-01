@@ -22,7 +22,8 @@ return [
             'pcre',       # разбор Env и сигнатур команд
             'spl',        # spl_autoload_register
             'Reflection', # автосборка зависимостей контейнером
-            'openssl',    # crypt
+            'openssl',    # Crypt фасад с шифрованием
+            'ffi',        # Memory фасад для чтения ОЗУ
         ],
         'php_functions' => [
             'proc_open',    # Swoole Hooks.

@@ -24,6 +24,8 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
             Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
             Route::get('/dashboard/widgets', [AdminController::class, 'widgets'])->name('dashboard.widgets');
 
+            Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
+
             Route::get('/{resource}', [AdminController::class, 'index'])->name('index');
             Route::post('/{resource}/data', [AdminController::class, 'data'])->name('data');
             Route::get('/{resource}/create', [AdminController::class, 'create'])->name('create');

@@ -78,6 +78,18 @@ class Migrator
         return $this->db->connection($this->config['connection'] ?? null);
     }
 
+    /**
+     * Выполняет callback под замком миграций: параллельный migrate/rollback/fresh ждёт или падает по таймауту.
+     *
+     * @template T
+     * @param Closure(): T $callback
+     * @return T
+     */
+    public function exclusive(Closure $callback, ?Closure $onWait = null): mixed
+    {
+        return (new MigrationLock($this->connection(), (int) ($this->config['lock_timeout'] ?? 60)))->run($callback, $onWait);
+    }
+
     private function repository(): MigrationRepository
     {
         return new MigrationRepository($this->connection(), $this->config['table'] ?? 'migrations');
@@ -143,8 +155,11 @@ class Migrator
         $done = [];
 
         foreach ($pending as $name => $file) {
-            $this->resolve($file)->up();
-            $repo->log($name, $batch);
+            $this->atomically(function () use ($file, $repo, $name, $batch): void {
+                $this->resolve($file)->up();
+                $repo->log($name, $batch);
+            });
+
             $done[] = $name;
             $onMigrated && $onMigrated($name);
         }
@@ -179,13 +194,34 @@ class Migrator
                 throw new DatabaseException("Файл миграции [{$name}] не найден.");
             }
 
-            $this->resolve($files[$name])->down();
-            $repo->forget($name);
+            $this->atomically(function () use ($files, $name, $repo): void {
+                $this->resolve($files[$name])->down();
+                $repo->forget($name);
+            });
+
             $done[] = $name;
             $onRolledBack && $onRolledBack($name);
         }
 
         return $done;
+    }
+
+    /**
+     * Одна legacy-миграция + запись в журнал — одной единицей.
+     * sqlite: DDL транзакционный, при сбое откатывается всё, и миграцию можно перезапустить.
+     * MySQL: DDL неявно коммитится, откатить его нельзя; транзакция защищает только DML внутри up(),
+     * а при сбое запись в журнал не делается — миграция остаётся невыполненной и её нужно починить вручную.
+     */
+    private function atomically(Closure $work): void
+    {
+        # MySQL: DDL неявно коммитит, транзакция вокруг него бессмысленна и ломает commit().
+        if ($this->connection()->driver() === 'sqlite') {
+            $this->connection()->transaction($work);
+
+            return;
+        }
+
+        $work();
     }
 
     /** @return list<array{name: string, ran: bool}> только legacy */

@@ -17,6 +17,7 @@ return [
             'root' => base_path('app/Storage/Public'),
             'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
             'visibility' => 'public',
+            'serve' => true,
             'throw' => false,
         ],
 

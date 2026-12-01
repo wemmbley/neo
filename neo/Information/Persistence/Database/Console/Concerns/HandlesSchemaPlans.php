@@ -30,6 +30,32 @@ trait HandlesSchemaPlans
         return in_array(mb_strtolower(trim((string) $answer)), ['y', 'yes', 'д', 'да'], true);
     }
 
+    /**
+     * Выбор режима для плана с разрушающими операциями.
+     *
+     * @return 'all'|'safe'|'cancel'
+     */
+    protected function chooseMode(array $destructive, int $orphanCount = 0): string
+    {
+        $this->newLine();
+        $this->warn(' В плане есть операции, которые удаляют или переименовывают данные и структуру: ');
+        foreach ($destructive as $op) {
+            /** @var Operation $op */
+            $this->warn('   ' . $op->describe());
+        }
+        $this->newLine();
+        $this->line('  [y] применить всё, включая удаления (данные удалённых колонок и таблиц будут потеряны)');
+        $this->line('  [s] безопасно: применить остальное, без удалений и переименований (они останутся в БД и будут предложены снова)');
+        $this->line('  [N] отмена');
+        fwrite(STDOUT, 'Выбор [y/s/N]: ');
+
+        return match (mb_strtolower(trim((string) fgets(STDIN)))) {
+            'y', 'yes', 'д', 'да' => 'all',
+            's', 'safe', 'б', 'безопасно' => 'safe',
+            default => 'cancel',
+        };
+    }
+
     /** Вопрос о переименовании колонки; null вне терминала (тогда неоднозначность отклоняется). */
     protected function renameResolver(): ?Closure
     {
@@ -54,6 +80,10 @@ trait HandlesSchemaPlans
             foreach ($item->operations as $op) {
                 $text = '    ' . $op->describe();
                 $op->isDestructive() ? $this->warn($text) : $this->line($text);
+            }
+
+            foreach ($item->skipped as $op) {
+                $this->comment('    пропущено (безопасный режим): ' . $op->describe());
             }
         }
     }

@@ -11,6 +11,8 @@ final class PlanItem
      * @param 'apply'|'rollback'|'purge' $action
      * @param array{tables: array} $snapshot состояние вклада после коммита
      * @param list<Operation> $operations
+     * @param array<string, array> $base состояние вклада до коммита (последний коммит файла)
+     * @param list<Operation> $skipped разрушающие операции, пропущенные безопасным режимом
      */
     public function __construct(
         public readonly string $owner,
@@ -20,6 +22,8 @@ final class PlanItem
         public readonly array $snapshot,
         public readonly array $operations,
         public readonly string $label,
+        public readonly array $base = [],
+        public readonly array $skipped = [],
     ) {}
 
     public function key(): string

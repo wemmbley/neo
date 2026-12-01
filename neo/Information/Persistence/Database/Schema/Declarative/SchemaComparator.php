@@ -16,8 +16,23 @@ use Neo\Information\Persistence\Database\Exceptions\UnsupportedSchemaChangeExcep
  */
 final class SchemaComparator
 {
-    /** @param (Closure(string, string, string): bool)|null $askRename fn(table, old, new): это переименование? null = не интерактивно */
-    public function __construct(private readonly ?Closure $askRename = null) {}
+    /** @var list<Operation> разрушающие операции, которые безопасный режим не выполнил (остаются в БД и в снимке) */
+    private array $skipped = [];
+
+    /**
+     * @param (Closure(string, string, string): bool)|null $askRename fn(table, old, new): это переименование? null = не интерактивно
+     * @param bool $safe не агрессивно: без удаления колонок, смены типов и переименований; остальное применяется
+     */
+    public function __construct(private readonly ?Closure $askRename = null, private readonly bool $safe = false) {}
+
+    /** Пропущенные разрушающие операции с момента прошлого вызова. @return list<Operation> */
+    public function takeSkipped(): array
+    {
+        $skipped = $this->skipped;
+        $this->skipped = [];
+
+        return $skipped;
+    }
 
     /** @return array{columns: array, indexes: array, foreign: array, primary: list<string>} */
     public static function emptyTable(): array
@@ -38,12 +53,12 @@ final class SchemaComparator
 
     public function createTable(string $table, array $new): Operation
     {
-        return new Operation('createTable', $table, ['def' => self::definition($new)]);
+        return new Operation('createTable', $table, ['def' => self::definition($new), 'mode' => 'create']);
     }
 
     public function dropTable(string $table, array $old): Operation
     {
-        return new Operation('dropTable', $table, ['def' => self::definition($old)]);
+        return new Operation('dropTable', $table, ['def' => self::definition($old), 'mode' => $old['mode'] ?? 'create']);
     }
 
     /** @return list<Operation> */
@@ -65,21 +80,25 @@ final class SchemaComparator
         foreach ($new['columns'] as $name => $def) {
             if (isset($renameOld[$name])) {
                 $oldName = $renameOld[$name];
-                $rename[] = new Operation('renameColumn', $table, ['from' => $oldName, 'to' => $name, 'def' => $oldColumns[$oldName]]);
+                $rename[] = new Operation('renameColumn', $table, ['from' => $oldName, 'to' => $name, 'def' => $oldColumns[$oldName], 'toDef' => $def]);
                 if (SchemaSnapshot::columnSignature($oldColumns[$oldName]) !== SchemaSnapshot::columnSignature($def)) {
                     $change[] = new Operation('changeColumn', $table, ['column' => $name, 'from' => $oldColumns[$oldName], 'to' => $def]);
                 }
             } elseif (!isset($oldColumns[$name])) {
                 $add[] = new Operation('addColumn', $table, ['column' => $name, 'def' => $def]);
             } elseif (SchemaSnapshot::columnSignature($oldColumns[$name]) !== SchemaSnapshot::columnSignature($def)) {
-                $change[] = new Operation('changeColumn', $table, ['column' => $name, 'from' => $oldColumns[$name], 'to' => $def]);
+                $op = new Operation('changeColumn', $table, ['column' => $name, 'from' => $oldColumns[$name], 'to' => $def]);
+
+                $this->safe && $op->isDestructive() ? $this->skipped[] = $op : $change[] = $op;
             }
         }
 
         if (!$physical) {
             foreach ($oldColumns as $name => $def) {
                 if (!isset($new['columns'][$name]) && !isset($renames[$name])) {
-                    $drop[] = new Operation('dropColumn', $table, ['column' => $name, 'def' => $def]);
+                    $op = new Operation('dropColumn', $table, ['column' => $name, 'def' => $def]);
+
+                    $this->safe ? $this->skipped[] = $op : $drop[] = $op;
                 }
             }
         }
@@ -135,6 +154,11 @@ final class SchemaComparator
      */
     private function renames(string $table, array $old, array $new, bool $physical): array
     {
+        # Безопасный режим ничего не переименовывает: старая колонка остаётся, новая добавляется отдельно.
+        if ($this->safe) {
+            return [];
+        }
+
         $removed = array_diff_key($old, $new);
         $added = array_diff_key($new, $old);
         $renames = [];

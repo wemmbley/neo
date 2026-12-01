@@ -38,7 +38,7 @@ class MigrateLogCommand extends Command
             }
 
             $shown++;
-            $this->info("#{$c['id']}  {$c['created_at']}  {$c['action']}  {$key}");
+            $this->info("#{$c['id']}  b{$c['batch']}  {$c['created_at']}  {$c['action']}  {$key}");
             $c['operations'] === [] && $this->line('      без изменений структуры');
             foreach ($c['operations'] as $op) {
                 $op->isDestructive() ? $this->warn('      ' . $op->describe()) : $this->line('      ' . $op->describe());

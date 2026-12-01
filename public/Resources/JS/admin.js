@@ -10,6 +10,9 @@
 	const csrf = () => (document.querySelector('meta[name=csrf-token]') || {}).content || '';
 	const clone = (v) => JSON.parse(JSON.stringify(v));
 
+	/** Строка интерфейса из S.lang (переводы приходят с сервера: Lang/Ru, En, Ua). */
+	const tr = (S, group, key, fallback) => ((S.lang || {})[group] || {})[key] || fallback || key;
+
 	/** POST JSON с CSRF. */
 	const post = (url, body) => fetch(url, {
 		method: 'POST', credentials: 'same-origin',
@@ -21,32 +24,47 @@
 
 	function dashboard() {
 		const S = readState();
-		const buttons = document.querySelectorAll('#range-switch [data-range]');
-		const ACTIVE = ['bg-[#2d7ff9]', 'text-white'];
-		const IDLE = ['text-[#52606d]', 'hover:bg-[#f5f7fa]'];
+		const box = document.querySelector('[data-admin-range]');
+		if (!box) return;
 
-		buttons.forEach((btn) => btn.addEventListener('click', () => {
+		let current = S.range || null; // активный период: уходит на сервер как `from`, чтобы виджеты знали, откуда переключились
+
+		// Делегирование: блок переключателя целиком приходит с сервера (вёрстку и стили задаёт его blade), JS знает только data-range.
+		box.addEventListener('click', (e) => {
+			const btn = e.target.closest('[data-range]');
+			if (!btn || box.hasAttribute('data-busy')) return;
+
 			const range = btn.getAttribute('data-range');
 
-			fetch(S.url + '?range=' + encodeURIComponent(range), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+			if (range === current) return;
+
+			box.setAttribute('data-busy', '');
+
+			fetch(S.url + '?range=' + encodeURIComponent(range) + (current ? '&from=' + encodeURIComponent(current) : ''), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
 				.then((r) => (r.ok ? r.json() : Promise.reject(r)))
 				.then((res) => {
-					// Меняются только данные: шаблон виджета остаётся тем же, подставляется его новая отрисовка.
+					// Меняются только данные: шаблон виджета остаётся тем же, подставляется его новая отрисовка (и классы обёртки: их могли сменить события).
 					Object.keys(res.widgets).forEach((id) => {
 						const el = document.querySelector('[data-admin-widget="' + id + '"]');
-						if (el) el.innerHTML = res.widgets[id];
+						if (!el) return;
+						el.innerHTML = res.widgets[id];
+						if (res.classes && typeof res.classes[id] === 'string') el.className = res.classes[id];
 					});
 
-					buttons.forEach((b) => {
-						const on = b === btn;
-						ACTIVE.forEach((c) => b.classList.toggle(c, on));
-						IDLE.forEach((c) => b.classList.toggle(c, !on));
-					});
+					if (typeof res.switch === 'string') box.innerHTML = res.switch;
 
+					const previous = current;
+					current = res.range;
 					history.replaceState(null, '', '?range=' + encodeURIComponent(range));
+
+					// Событие страницы: на него можно повесить свой скрипт (диаграммы, счётчики) — document.addEventListener('admin:range', ...)
+					document.dispatchEvent(new CustomEvent('admin:range', { detail: { range: res.range, from: previous } }));
 				})
-				.catch(() => alert('Не удалось обновить данные.'));
-		}));
+				.catch(() => alert(tr(S, 'common', 'refresh_failed')))
+				.finally(() => box.removeAttribute('data-busy'));
+		});
+
+		document.dispatchEvent(new CustomEvent('admin:ready', { detail: { range: current } }));
 	}
 
 	/* ------------------------------------------------------------------ список */
@@ -56,16 +74,17 @@
 
 		const cell = (tpl) => $('<template>' + tpl + '</template>').state(() => ({ value: '', row: null }));
 
-		const AdminBadge = cell('<span class="rounded-full px-2 py-0.5 text-xs font-medium" w-class="{ \'bg-green-100 text-green-800\': value, \'bg-[#eef1f6] text-[#52606d]\': !value }">{{ value ? \'Да\' : \'Нет\' }}</span>');
+		const yes = tr(S, 'common', 'yes'), no = tr(S, 'common', 'no'), fileLabel = tr(S, 'common', 'file');
+		const AdminBadge = cell('<span class="rounded-full px-2 py-0.5 text-xs font-medium" w-class="{ \'bg-green-100 text-green-800\': value, \'bg-[#eef1f6] text-[#52606d]\': !value }">{{ value ? \'' + yes + '\' : \'' + no + '\' }}</span>');
 		const AdminThumb = cell('<img w-if="value" w-src="value" alt="" class="h-9 w-9 rounded object-cover">');
 		const AdminSwatch = cell('<span w-if="value" class="inline-flex items-center gap-2"><i class="inline-block h-4 w-4 rounded border border-[#d5dbe5]" style="background-color: {{ value }}"></i>{{ value }}</span>');
-		const AdminLink = cell('<a w-if="value" href="{{ value }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">файл</a>');
+		const AdminLink = cell('<a w-if="value" href="{{ value }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">' + fileLabel + '</a>');
 		const AdminTruncate = cell('<span class="inline-block max-w-xs truncate align-bottom" title="{{ value }}">{{ value }}</span>');
 
 		const AdminRowActions = $('<template><div class="flex items-center justify-end gap-3 text-[#8795a8]">'
-			+ '<a w-if="can.view" href="{{ base }}/{{ row[key] }}" title="Открыть" class="hover:text-[#2d7ff9]"><i class="fa-regular fa-eye"></i></a>'
-			+ '<a w-if="can.update && !trashed" href="{{ base }}/{{ row[key] }}/edit" title="Изменить" class="hover:text-[#2d7ff9]"><i class="fa-solid fa-pen"></i></a>'
-			+ '<a w-if="can.delete" href="{{ base }}/{{ row[key] }}/delete" title="Удалить" class="hover:text-red-600"><i class="fa-solid fa-trash"></i></a>'
+			+ '<a w-if="can.view" href="{{ base }}/{{ row[key] }}" title="' + tr(S, 'common', 'open') + '" class="hover:text-[#2d7ff9]"><i class="fa-regular fa-eye"></i></a>'
+			+ '<a w-if="can.update && !trashed" href="{{ base }}/{{ row[key] }}/edit" title="' + tr(S, 'common', 'edit') + '" class="hover:text-[#2d7ff9]"><i class="fa-solid fa-pen"></i></a>'
+			+ '<a w-if="can.delete" href="{{ base }}/{{ row[key] }}/delete" title="' + tr(S, 'common', 'delete') + '" class="hover:text-red-600"><i class="fa-solid fa-trash"></i></a>'
 			+ '</div></template>').state(() => ({ value: '', row: null, base: S.base, key: S.rowKey, can: S.can, trashed: S.trashed }));
 
 		const table = createDataTable({
@@ -73,12 +92,8 @@
 			perPageOptions: [10, 15, 25, 50],
 			rowKey: S.rowKey,
 			csrf: true,
-			operatorLabels: {
-				equals: 'равно', not_equals: 'не равно', contains: 'содержит', not_contains: 'не содержит',
-				starts_with: 'начинается с', ends_with: 'заканчивается на', greater_than: 'больше', less_than: 'меньше',
-				greater_or_equal: 'больше или равно', less_or_equal: 'меньше или равно', between: 'между', not_between: 'вне диапазона',
-				in: 'в списке', not_in: 'не в списке', is_null: 'пусто (NULL)', is_not_null: 'не пусто (NULL)', is_empty: 'пустая строка', is_not_empty: 'не пустая строка'
-			},
+			operatorLabels: S.lang.operators || {},
+			labels: S.lang.table || {},
 			// Формат ответа Neo: { data, paginator: { meta: { rows: {from, to}, pages: {current_page, last_page, per_page, total} } } }
 			response: {
 				data: 'data', total: 'paginator.meta.pages.total', page: 'paginator.meta.pages.current_page',
@@ -91,21 +106,39 @@
 		const columns = S.columns.concat([{ field: '_actions', label: '', virtual: true, renderer: 'AdminRowActions', sortable: false, filterable: false }]);
 
 		$('#app')
-			.state({ url: S.url, columns: columns, selected: [], actions: S.actions, message: '' })
+			.state({ url: S.url, columns: columns, selected: [], actions: S.actions, message: '', t: S.lang.common || {} })
 			.method('onSelect', (state) => function (keys) { state.selected = keys; })
 			.method('runAction', (state, name) => {
 				const action = S.actions.find((a) => a.name === name);
 				if (!action || (action.confirm && !confirm(action.confirm))) return;
 
 				post(S.actionUrl + '/' + encodeURIComponent(name) + (S.trashed ? '?trashed=1' : ''), { ids: state.selected })
-					.then(() => location.reload())
-					.catch((e) => { state.message = (e && e.message) || 'Не удалось выполнить действие.'; });
+					.then((res) => {
+						if (res && res.reload === false) { state.message = res.message || ''; return; }
+						location.reload();
+					})
+					.catch((e) => { state.message = (e && e.message) || tr(S, 'common', 'failed'); });
 			})
 			.plugin(table)
 			.mount();
 	}
 
 	/* ------------------------------------------------------------------ форма */
+
+	// Теги разрешений и т.п.: a-z, 0-9, _, * и -, остальное превращается в дефис.
+	const slugify = (s) => String(s).trim().toLowerCase().replace(/[^a-z0-9_*-]+/g, '-').replace(/^-+|-+$/g, '');
+
+	// Строки smart-select из переводов; typeMore, max и create принимают подстановки :n и :q.
+	function selectTexts(S) {
+		const st = (S.lang && S.lang.select) || {};
+		const sub = (tpl, key) => (v) => String(tpl).split(key).join(v);
+		const out = {};
+		Object.keys(st).forEach((k) => { out[k] = st[k]; });
+		if (st.typeMore) out.typeMore = sub(st.typeMore, ':n');
+		if (st.max) out.max = sub(st.max, ':n');
+		if (st.create) out.create = sub(st.create, ':q');
+		return out;
+	}
 
 	function form(opts) {
 		const S = readState();
@@ -115,15 +148,22 @@
 
 		Object.keys(S.selects).forEach((name) => {
 			const c = S.selects[name];
-			createSelect({ tag: c.tag, multiple: c.multiple, source: c.source, key: 'id', label: 'label' }); // фабрика: регистрирует тег глобально
+			createSelect({
+				tag: c.tag, multiple: c.multiple, mode: c.mode || 'select', tags: !!c.tags, source: c.source, key: 'id', label: 'label',
+				normalize: c.slug ? slugify : undefined, texts: selectTexts(S),
+			}); // фабрика: регистрирует тег глобально
 		});
 
 		Object.keys(S.files).forEach((name) => {
 			const c = S.files[name];
-			createDropzone({ tag: c.tag, mode: 'form', multiple: false, maxFiles: 1, accept: c.accept || undefined }); // фабрика, не плагин
+			createDropzone({ tag: c.tag, mode: 'form', multiple: !!c.multiple, maxFiles: c.maxFiles || 1, accept: c.accept || undefined }); // фабрика, не плагин
 		});
 
-		if (g.WexEditor && (opts.docFields || []).length) plugins.push(g.WexEditor.createEditor({ modules: [g.WexEditor.HotKeys], debounce: 0 }));
+		if ((opts.docFields || []).length) {
+			// Редактор не должен ронять всю форму: если библиотека не загрузилась, остальные поля работают.
+			if (g.WexEditor && typeof g.WexEditor.createEditor === 'function') plugins.push(g.WexEditor.createEditor({ modules: [g.WexEditor.HotKeys], debounce: 0 }));
+			else if (g.console) console.error('Admin: wex-editor не загружен, поле-редактор недоступно.');
+		}
 
 		let app = $('#app').state({ form: S.form, errors: S.errors, ui: S.ui, blanks: S.blanks });
 

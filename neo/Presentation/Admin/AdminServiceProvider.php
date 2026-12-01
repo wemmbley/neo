@@ -5,8 +5,15 @@ declare(strict_types=1);
 namespace Neo\Presentation\Admin;
 
 use Neo\Foundation\Kernel\ServiceProvider;
+use Neo\Network\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Neo\Network\Cookie\Middleware\EncryptCookies;
+use Neo\Network\Http\Foundation\Middleware\VerifyCsrfToken;
 use Neo\Network\Http\Request;
+use Neo\Network\Http\Routing\Middleware\SubstituteBindings;
+use Neo\Network\Http\Routing\MiddlewareRegistry;
+use Neo\Network\Session\Middleware\StartSession;
 use Neo\Presentation\Admin\Console\AdminFlushCommand;
+use Neo\Presentation\Admin\Console\AdminPublishCommand;
 use Neo\Presentation\Admin\Http\AdminController;
 use Neo\Presentation\Admin\Http\AuthController;
 use Neo\Presentation\Admin\Query\DataTableQuery;
@@ -37,7 +44,10 @@ class AdminServiceProvider extends ServiceProvider
         # Роутер читает файлы маршрутов в boot() HttpServiceProvider, поэтому подключаем их здесь.
         $this->loadRoutes(__DIR__ . '/routes.php');
 
-        $this->commands([AdminFlushCommand::class]);
+        $this->commands([AdminFlushCommand::class, AdminPublishCommand::class]);
+
+        # Переводы интерфейса: __('admin::ui.table.showing'). Папки Ru, En, Ua.
+        $this->loadTranslations(__DIR__ . '/Lang', 'admin');
     }
 
     public function boot(): void
@@ -46,10 +56,50 @@ class AdminServiceProvider extends ServiceProvider
             config(['view.namespaces.admin' => __DIR__ . '/Views']);
         }
 
+        # UI-директория приложения (свои поля, виджеты, части каркаса) видна шаблонам как «admin-ui::».
+        if (UI::path() !== null && config('view.namespaces.' . UI::NAMESPACE) === null) {
+            config(['view.namespaces.' . UI::NAMESPACE => UI::path()]);
+        }
+
+        # Свой комплект переводов (php cli admin:publish lang) заменяет встроенный целиком.
+        $lang = config('admin.lang');
+
+        if (is_string($lang) && $lang !== '' && is_dir($lang)) {
+            $this->loadTranslations($lang, 'admin');
+        }
+
+        $this->registerMiddlewareGroup();
+
         $limiter = $this->make(RateLimiter::class);
+
+        if ($limiter->limiter('admin') === null) {
+            $limiter->for('admin', static fn (Request $request): Limit => Limit::perMinute((int) config('http.admin_rate_limit', 600))->by($request->ip()));
+        }
 
         if ($limiter->limiter('admin-login') === null) {
             $limiter->for('admin-login', static fn (Request $request): Limit => Limit::perMinute((int) config('admin.login_attempts', 5))->by($request->ip()));
         }
+    }
+
+    /**
+     * Группа middleware «admin»: web-стек (куки, сессия, CSRF) и собственный лимитер.
+     * AuthServiceProvider дописывает в группу только ResolveUser, поэтому базу ставим ПЕРЕД ним.
+     * Без сессии вход невозможен (SessionGuard::login() бросает LogicException).
+     * Своя группа в `http.middleware.groups.admin` целиком заменяет эту.
+     */
+    private function registerMiddlewareGroup(): void
+    {
+        if (config('http.middleware.groups.admin') !== null) {
+            return;
+        }
+
+        $this->make(MiddlewareRegistry::class)->prependToGroup('admin', [
+            EncryptCookies::class,
+            AddQueuedCookiesToResponse::class,
+            StartSession::class,
+            VerifyCsrfToken::class,
+            'throttle:admin',
+            SubstituteBindings::class,
+        ]);
     }
 }

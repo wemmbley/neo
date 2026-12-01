@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace Neo\Information\Persistence\Database\Console;
 
 use Neo\Foundation\Console\Commands\Command;
+use Neo\Information\Persistence\Database\Console\Concerns\HandlesSchemaPlans;
 use Neo\Information\Persistence\Database\DatabaseManager;
 use Neo\Information\Persistence\Database\Migrations\Migrator;
 use Neo\Information\Persistence\Database\Schema\Declarative\SchemaMigrator;
 
 class MigrateFreshCommand extends Command
 {
-    protected string $signature = 'migrate:fresh {--seed}';
+    use HandlesSchemaPlans;
+
+    protected string $signature = 'migrate:fresh {--seed} {--force : Без подтверждения (обязательно в production и вне терминала)}';
     protected string $description = 'Удаляет все таблицы и выполняет миграции заново';
 
     public function __construct(
@@ -24,8 +27,35 @@ class MigrateFreshCommand extends Command
 
     public function handle(): int
     {
+        # Схему меняет только один процесс за раз; параллельный запуск ждёт (migrations.lock_timeout, 60 с).
+        try {
+            return $this->migrator->exclusive(fn (): int => $this->perform(), fn (string $m) => $this->comment($m));
+        } catch (\Neo\Information\Persistence\Database\Exceptions\DatabaseException $e) {
+            return $this->fail($e);
+        }
+    }
+
+    private function perform(): int
+    {
         $conn = $this->db->connection();
         $schema = $conn->schema();
+
+        # Команда стирает ВСЕ таблицы базы: без явного согласия не запускается.
+        if (!$this->option('force')) {
+            $env = (string) (function_exists('env') ? env('APP_ENV', 'production') : 'production');
+
+            if ($env === 'production' || !$this->interactive()) {
+                $this->error("migrate:fresh удалит все таблицы (APP_ENV={$env}). Передайте --force, если это действительно нужно.");
+
+                return self::FAILURE;
+            }
+
+            if (!$this->ask('Удалить ВСЕ таблицы базы и накатить миграции заново?')) {
+                $this->comment('Отменено.');
+
+                return self::FAILURE;
+            }
+        }
 
         $schema->disableForeignKeyConstraints();
 

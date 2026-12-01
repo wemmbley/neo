@@ -11,7 +11,7 @@ use Neo\Presentation\Admin\Widgets\Widget;
 /** Всего пользователей (не зависит от периода). */
 class TotalUsersWidget extends Widget
 {
-    protected string $view = 'admin.widgets.TotalUsers';
+    protected string $view = 'TotalUsers'; // app/Admin/UI/Widgets/TotalUsers.blade.php
 
     public function data(Admin $admin): array
     {

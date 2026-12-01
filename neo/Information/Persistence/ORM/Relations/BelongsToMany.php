@@ -147,7 +147,10 @@ class BelongsToMany extends ManyRelation
     /** Привести набор связей к точному списку id. */
     public function sync(array $ids): void
     {
-        $this->detach();
-        $this->attach($ids);
+        # Одной транзакцией: сбой посреди attach() не должен оставлять модель без связей.
+        $this->parent->getConnection()->transaction(function () use ($ids): void {
+            $this->detach();
+            $this->attach($ids);
+        });
     }
 }

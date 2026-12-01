@@ -1,9 +1,11 @@
 <div class="mb-5">
-    <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[#52606d]">
+    <label class="admin-check text-sm font-medium text-[#52606d] {{ $field->asSwitch ? 'is-switch' : '' }}">
         <input type="hidden" name="{{ $field->inputName }}" value="0">
-        <input type="checkbox" name="{{ $field->inputName }}" value="1" w-bind="{{ $field->path }}" @if($field->readonly) disabled @endif
-               class="h-4 w-4 rounded border-[#d5dbe5] text-[#2d7ff9]">
-        {{ $field->label }}
+        <input type="checkbox" name="{{ $field->inputName }}" value="1" w-bind="{{ $field->path }}" @if($field->readonly) disabled @endif>
+        <span class="admin-check-box">
+            <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.6 2.6L10 3.4"/></svg>
+        </span>
+        <span>{{ $field->label }}</span>
     </label>
     @if($field->help)
         <p class="mt-1 text-xs text-[#8795a8]">{{ $field->help }}</p>

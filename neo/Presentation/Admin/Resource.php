@@ -39,8 +39,30 @@ abstract class Resource
     public static ?string $pluralLabel = null;
     public static ?string $slug = null;
     public static string $icon = 'fa-solid fa-table-list';
+    /** Выпадающая группа в меню; 'Пользователи/Доступ' — группа внутри группы (любая глубина). */
     public static ?string $group = null;
+
+    /** Отсек меню: заголовок над пунктами и отступ под ними. Ресурсы с одним значением идут одним отсеком. */
+    public static ?string $section = null;
+
+    /** Порядок отсека в меню (меньше выше). null — по порядку ресурсов ($order). Список в config admin.menu.sections главнее. */
+    public static ?int $sectionOrder = null;
+
+    /** Порядок группы-выпадашки в меню. null — по порядку её ресурсов. */
+    public static ?int $groupOrder = null;
     public static int $order = 100;
+
+    /** Иконка группы в меню (для ресурсов с $group). Не задана — берётся иконка первого ресурса группы. */
+    public static ?string $groupIcon = null;
+
+    /** Классы цвета бейджа в меню (фон и текст), напр. 'bg-red-100 text-red-700'. null — admin.menu.badge_class. */
+    public static ?string $badgeClass = null;
+
+    /** Маячок (точка) у закрытой группы, где есть бейдж: true/false. null — как в admin.menu.dot.enabled. */
+    public static ?bool $badgeDot = null;
+
+    /** Классы цвета маячка, напр. 'bg-red-500'. null — admin.menu.dot.class. */
+    public static ?string $badgeDotClass = null;
 
     /** Мягкое удаление (если модель с #[SoftDeletes]); false — всегда удалять навсегда. */
     public static bool $softDeletes = true;
@@ -52,6 +74,44 @@ abstract class Resource
 
     /** Панель над таблицей: `Node::make(...)` / `Widget::make()` внутри метода или возврат из него. */
     public function toolbar(): mixed
+    {
+        return null;
+    }
+
+    /**
+     * Свёртка строк списка: `['column' => 'name', 'separator' => '.']` собирает `user.read`, `user.create` в одну строку `user`.
+     * В строке группы лежат `_items` (хвосты: read, create) и `_count`; ключом строки (id) служит наименьший id группы,
+     * поэтому её ссылки «открыть/изменить/удалить» работают с настоящей записью. null — без свёртки.
+     *
+     * @return array{column: string, separator?: string}|null
+     */
+    public static function collapseBy(): ?array
+    {
+        return null;
+    }
+
+    /** Перед удалением записи (в том числе из массового действия): тут можно убрать связанные записи группы. */
+    public function deleting(Model $record): void {}
+
+    /**
+     * Перед записью модели: можно дополнить значения колонок (например, имя новой записи, собранное из нескольких полей).
+     * $record — null при создании.
+     *
+     * @param array<string, mixed> $assign
+     * @return array<string, mixed>
+     */
+    public function filling(\Neo\Network\Http\Request $request, ?Model $record, array $assign): array
+    {
+        return $assign;
+    }
+
+    /**
+     * Бейдж рядом с пунктом меню: число или текст. null / false / '' — бейджа нет (0 покажется, верните null, чтобы скрыть).
+     * Можно вернуть и ['text' => 5, 'class' => 'bg-red-100 text-red-700'] — цвет под состояние.
+     *
+     *     public function badge(): int { return User::query()->count(); }
+     */
+    public function badge(): string|int|float|array|false|null
     {
         return null;
     }
@@ -107,12 +167,12 @@ abstract class Resource
 
     public static function label(): string
     {
-        return static::$label ?? Str::basename(static::modelClass());
+        return UI::text(static::$label ?? Str::basename(static::modelClass()));
     }
 
     public static function pluralLabel(): string
     {
-        return static::$pluralLabel ?? Str::plural(static::label());
+        return UI::text(static::$pluralLabel ?? Str::plural(static::label()));
     }
 
     public static function perPage(): int
@@ -203,6 +263,10 @@ abstract class Resource
             }
         };
         $walk($this->fields($request));
+
+        foreach ($out as $field) {
+            $field->modelClass = static::modelClass();
+        }
 
         # Fail fast: поле со связью, которой нет в модели, ломает страницу сразу, а не тихо пустой колонкой.
         foreach ($out as $field) {
@@ -295,7 +359,7 @@ abstract class Resource
         $include = [];
 
         foreach ($fields as $field) {
-            if (!$field->onIndex || $field->isSecret()) {
+            if (!$field->onIndex || $field->isSecret() || $field->virtual) {
                 continue;
             }
 

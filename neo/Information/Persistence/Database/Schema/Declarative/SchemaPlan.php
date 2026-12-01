@@ -28,4 +28,20 @@ final class SchemaPlan
     {
         return array_values(array_filter($this->sequence, static fn (Operation $o) => $o->isDestructive()));
     }
+
+    /** Операции, которые безопасный режим оставил нетронутыми. @return list<Operation> */
+    public function skipped(): array
+    {
+        return array_merge([], ...array_map(static fn (PlanItem $i): array => $i->skipped, $this->items));
+    }
+
+    /** Склейка двух планов (изменения файлов + удаление орфанов): одно подтверждение, одна транзакция, один батч. */
+    public function merge(self $other): self
+    {
+        return new self(
+            [...$this->items, ...$other->items],
+            [...$this->sequence, ...$other->sequence],
+            [...$this->warnings, ...$other->warnings],
+        );
+    }
 }

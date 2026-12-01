@@ -51,9 +51,9 @@ final class Action
         return $this;
     }
 
-    public function confirm(?string $text = 'Вы уверены?'): self
+    public function confirm(?string $text = null): self
     {
-        $this->confirm = $text;
+        $this->confirm = $text ?? (string) __('admin::ui.common.confirm');
 
         return $this;
     }

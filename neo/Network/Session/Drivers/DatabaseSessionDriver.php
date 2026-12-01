@@ -32,12 +32,8 @@ final class DatabaseSessionDriver implements SessionDriverContract
     {
         $connection = $this->database->connection($this->connection);
         $values = ['payload' => json_encode($data, JSON_THROW_ON_ERROR), 'last_activity' => $lastActivity];
-        $exists = $connection->table($this->table)->where('id', $id)->exists();
-        if ($exists) {
-            $connection->table($this->table)->where('id', $id)->update($values);
-            return;
-        }
-        $connection->table($this->table)->insert(['id' => $id, ...$values]);
+        # Атомарно: «exists, потом insert» падал по уникальному ключу, когда два запроса одной сессии приходили одновременно.
+        $connection->table($this->table)->upsert(['id' => $id, ...$values], ['id'], ['payload', 'last_activity']);
     }
 
     public function destroy(string $id): void

@@ -22,7 +22,7 @@ final class Wysiwyg extends Field
         $this->sortable = $this->filterable = $this->searchable = false;
         $this->rules = ['nullable', function (string $attribute, mixed $value, Closure $fail): void {
             if (is_string($value) && $value !== '' && !is_array(json_decode($value, true))) {
-                $fail('Некорректный документ редактора.');
+                $fail((string) __('admin::ui.validation.bad_doc'));
             }
         }];
     }

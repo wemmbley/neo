@@ -41,7 +41,9 @@ final class Operation
     {
         return match ($this->kind) {
             'dropTable', 'dropColumn', 'renameColumn' => true,
-            'changeColumn' => ($this->data['from']['sql'] ?? null) !== ($this->data['to']['sql'] ?? null),
+            # Смена типа и NULL → NOT NULL (в колонке могут быть значения, которые не влезут).
+            'changeColumn' => ($this->data['from']['sql'] ?? null) !== ($this->data['to']['sql'] ?? null)
+                || (!empty($this->data['from']['nullable']) && empty($this->data['to']['nullable'])),
             default => false,
         };
     }
@@ -64,6 +66,112 @@ final class Operation
             'dropForeign' => "удалить внешний ключ {$t}.{$this->data['fk']['column']}",
             default => $this->kind,
         };
+    }
+
+    /**
+     * Убирает действие операции из снимка вклада (откат на уровне записи о структуре, БД не трогает).
+     * Нужен для отката батча, для «безопасного» режима (пропущенное удаление остаётся в снимке)
+     * и для сохранения прогресса, если MySQL упал на середине плана.
+     *
+     * @param array<string, array<string, mixed>> $tables таблица => определение вклада (mode, columns, indexes, foreign, primary)
+     */
+    public function unapplyTo(array &$tables): void
+    {
+        $t = $this->table;
+        $d = $this->data;
+
+        switch ($this->kind) {
+            case 'createTable':
+                unset($tables[$t]);
+                break;
+
+            case 'dropTable':
+                $tables[$t] = ['mode' => $d['mode'] ?? 'create'] + $d['def'];
+                break;
+
+            case 'addColumn':
+                self::forgetColumn($tables, $t, (string) $d['column']);
+                break;
+
+            case 'dropColumn':
+                $table = &self::table($tables, $t);
+                $table['columns'][$d['column']] = $d['def'];
+                break;
+
+            case 'changeColumn':
+                $table = &self::table($tables, $t);
+                $table['columns'][$d['column']] = $d['from'];
+                break;
+
+            case 'renameColumn':
+                $from = (string) $d['from'];
+                $to = (string) $d['to'];
+                $table = &self::table($tables, $t);
+                $columns = [];
+                foreach ($table['columns'] as $name => $def) {
+                    $columns[$name === $to ? $from : $name] = $name === $to ? $d['def'] : $def;
+                }
+                $table['columns'] = $columns;
+                $swap = static fn (array $cols): array => array_map(static fn (string $c): string => $c === $to ? $from : $c, $cols);
+                foreach ($table['indexes'] as &$i) {
+                    $i['columns'] = $swap($i['columns']);
+                }
+                unset($i);
+                foreach ($table['foreign'] as &$f) {
+                    $f['column'] = $f['column'] === $to ? $from : $f['column'];
+                }
+                unset($f);
+                $table['primary'] = $swap($table['primary']);
+                break;
+
+            case 'addIndex':
+                $table = &self::table($tables, $t);
+                unset($table['indexes'][$d['name']]);
+                break;
+
+            case 'dropIndex':
+                $table = &self::table($tables, $t);
+                $table['indexes'][$d['name']] = $d['index'];
+                break;
+
+            case 'addForeign':
+                $table = &self::table($tables, $t);
+                $sig = SchemaSnapshot::foreignSignature($d['fk']);
+                $table['foreign'] = array_filter(
+                    $table['foreign'],
+                    static fn (array $f, string|int $n): bool => $n !== $d['name'] && SchemaSnapshot::foreignSignature($f) !== $sig,
+                    ARRAY_FILTER_USE_BOTH,
+                );
+                break;
+
+            case 'dropForeign':
+                $table = &self::table($tables, $t);
+                $table['foreign'][$d['name']] = $d['fk'];
+                break;
+        }
+
+        unset($table);
+    }
+
+    /** @param array<string, array<string, mixed>> $tables */
+    private static function &table(array &$tables, string $name): array
+    {
+        $tables[$name] ??= ['mode' => 'extend'] + SchemaComparator::emptyTable();
+
+        return $tables[$name];
+    }
+
+    /** @param array<string, array<string, mixed>> $tables */
+    private static function forgetColumn(array &$tables, string $t, string $column): void
+    {
+        if (!isset($tables[$t])) {
+            return;
+        }
+
+        unset($tables[$t]['columns'][$column]);
+        $tables[$t]['indexes'] = array_filter($tables[$t]['indexes'], static fn (array $i): bool => !in_array($column, $i['columns'], true));
+        $tables[$t]['foreign'] = array_filter($tables[$t]['foreign'], static fn (array $f): bool => $f['column'] !== $column);
+        $tables[$t]['primary'] = array_values(array_diff($tables[$t]['primary'], [$column]));
     }
 
     /** @param array<string, mixed> $d */

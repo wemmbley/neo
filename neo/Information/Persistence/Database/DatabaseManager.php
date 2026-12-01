@@ -246,7 +246,7 @@ class DatabaseManager
 
         $driver = (string) ($config['driver'] ?? '');
 
-        $grammar = new Grammar($driver === 'mysql' ? '`' : '"');
+        $grammar = new Grammar($driver === 'mysql' ? '`' : '"', $driver);
 
         $connection = new Connection($this->connector->connect($config), $config, $name, $grammar);
 

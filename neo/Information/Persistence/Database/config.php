@@ -32,7 +32,7 @@ return [
             'journal_mode' => null,
             'synchronous' => null,
             'transaction_mode' => 'DEFERRED',
-            'timezone' => '+00:00',
+            'timezone' => env('DB_TIMEZONE'), # null = пояс приложения (APP_TIMEZONE)
         ],
 
         'mysql' => [
@@ -50,12 +50,15 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'timezone' => '+00:00',
+            'timezone' => env('DB_TIMEZONE'), # null = пояс приложения (APP_TIMEZONE)
         ],
     ],
 
     'migrations' => [
         'table' => 'migrations',
+
+        # Сколько секунд ждать, если другой процесс уже выполняет миграции (migrate, rollback, fresh, purge).
+        'lock_timeout' => (int) env('DB_MIGRATION_LOCK_TIMEOUT', 60),
 
         # История декларативных миграций (migrate:log, migrate:rollback --to).
         'commits_table' => 'migrations_commits',

@@ -15,11 +15,16 @@ use Neo\Network\Http\Request;
  *     Select::make('Status')->options(['draft' => 'Черновик', 'live' => 'Опубликован']);
  *     Select::make('Author', 'author_id')->relation(User::class, 'email');          // поиск на сервере
  *     Select::make('Tags')->options([...])->multiple();                              // в колонке JSON-список
+ *     Select::make('Роли', 'roles')->relation(Role::class)->dual();                  // двойной список: слева доступные, справа выбранные
+ *     Select::make('Действия', 'actions')->tags(['read', 'create']);                 // теги: ввод + Enter, двойной клик переименовывает
  */
 final class Select extends Field
 {
     public string $view = 'admin::fields.select';
     public bool $multiple = false;
+    public string $mode = 'select';
+    public bool $creatable = false;
+    public bool $slug = false;
 
     /** @var array<int|string, string> */
     private array $options = [];
@@ -33,7 +38,7 @@ final class Select extends Field
         $this->rules = [function (string $attribute, mixed $value, Closure $fail): void {
             foreach ($this->selected($value) as $item) {
                 if (!$this->exists($item)) {
-                    $fail('Выбрано недопустимое значение.');
+                    $fail((string) __('admin::ui.select.invalid'));
 
                     return;
                 }
@@ -68,6 +73,29 @@ final class Select extends Field
         $this->sortable = $this->filterable = false;
 
         return $this;
+    }
+
+    /** Двойной список: слева все доступные, справа выбранные. Для связей с небольшим числом записей (роли, права). */
+    public function dual(bool $value = true): static
+    {
+        $this->mode = $value ? 'dual' : 'select';
+
+        return $this->multiple($value ? true : $this->multiple);
+    }
+
+    /**
+     * Теги: значения вводятся текстом (Enter или запятая), двойной клик переименовывает, × удаляет.
+     * $suggestions — подсказки (значение или значение => подпись). $slug: приводить ввод к виду read, user-create (a-z, 0-9, _ и -).
+     *
+     * @param array<int|string, string> $suggestions
+     */
+    public function tags(array $suggestions = [], bool $slug = true): static
+    {
+        $this->creatable = true;
+        $this->slug = $slug;
+        $this->options = array_is_list($suggestions) ? array_combine($suggestions, $suggestions) ?: [] : $suggestions;
+
+        return $this->multiple();
     }
 
     public function assets(): array
@@ -111,12 +139,31 @@ final class Select extends Field
         return $rows;
     }
 
+    /** Все строки целиком (для двойного списка): [{id, label}, ...]. */
+    public function allRows(int $limit = 1000): array
+    {
+        if ($this->model === null) {
+            return $this->search('');
+        }
+
+        $rows = [];
+
+        foreach (($this->model)::query()->limit($limit)->get() as $model) {
+            $rows[] = ['id' => (string) $model->getKey(), 'label' => (string) $model->getAttribute($this->labelColumn)];
+        }
+
+        return $rows;
+    }
+
     public function client(string $slug = ''): ?array
     {
         return [
             'kind' => 'select',
             'multiple' => $this->multiple,
-            'source' => $this->isRemote() ? ['remote' => $this->name] : $this->search(''),
+            'mode' => $this->mode,
+            'tags' => $this->creatable,
+            'slug' => $this->slug,
+            'source' => $this->mode === 'dual' ? $this->allRows() : ($this->isRemote() ? ['remote' => $this->name] : $this->search('')),
         ];
     }
 
@@ -132,6 +179,11 @@ final class Select extends Field
         }
 
         $items = $this->selected($raw);
+
+        # Своё сохранение (pivot): отдаём список выбранных id, а не JSON для колонки.
+        if ($this->saveUsing !== null) {
+            return $items;
+        }
 
         if ($this->multiple) {
             return json_encode($items, JSON_UNESCAPED_UNICODE);
@@ -173,6 +225,10 @@ final class Select extends Field
 
     private function exists(string $id): bool
     {
+        if ($this->creatable) {
+            return true;
+        }
+
         return $this->model !== null
             ? ($this->model)::find($id) !== null
             : array_key_exists($id, $this->options) || array_key_exists((int) $id, $this->options);

@@ -41,15 +41,31 @@ final class AdminController
         $dashboard = new $class();
 
         return $this->page($admin, 'admin::pages.dashboard', [
-            'title' => $class::$title,
+            'title' => \Neo\Presentation\Admin\UI::text($class::$title),
             'widgets' => $this->renderTree(Collector::collect(fn () => $dashboard->widgets()), $admin),
-            'ranges' => $dashboard->ranges(),
-            'range' => $admin->range(),
-            'state' => json_encode(['url' => $admin->url('dashboard/widgets')], self::JSON),
+            'switch' => $this->rangeSwitch($admin),
+            'state' => json_encode(['url' => $admin->url('dashboard/widgets'), 'range' => $admin->hasRanges() ? $admin->range() : null, 'lang' => $admin->jsLang()], self::JSON),
         ]);
     }
 
     /** Только данные: перерисованные виджеты для выбранного диапазона. */
+    /**
+     * Переход в мониторинг сайта (демон `php cli serve:monitor`) для тех, у кого есть право admin.monitoring.permission.
+     * Токен из config monitor.token кладётся в ссылку: демон запомнит его в cookie и уберёт из адреса.
+     */
+    public function monitoring(Request $request): mixed
+    {
+        $admin = $this->admin($request);
+
+        abort_unless($admin->canMonitor(), 403);
+
+        $host = (string) config('monitor.http_host', '127.0.0.1');
+        $host = in_array($host, ['', '0.0.0.0', '::'], true) ? '127.0.0.1' : $host;
+        $token = (string) config('monitor.token', '');
+
+        return redirect('http://' . $host . ':' . (int) config('monitor.http_port', 9501) . '/' . ($token !== '' ? '?token=' . rawurlencode($token) : ''));
+    }
+
     public function widgets(Request $request): mixed
     {
         $admin = $this->admin($request);
@@ -58,7 +74,12 @@ final class AdminController
 
         $this->renderTree(Collector::collect(fn () => $dashboard->widgets()), $admin);
 
-        return response()->json(['range' => $admin->range(), 'widgets' => $admin->renderedWidgets()]);
+        return response()->json([
+            'range' => $admin->range(),
+            'widgets' => $admin->renderedWidgets(),
+            'classes' => $admin->renderedWidgetClasses(),
+            'switch' => $this->rangeSwitch($admin),
+        ]);
     }
 
     # ================================================================ список
@@ -86,6 +107,7 @@ final class AdminController
             'rowKey' => $class::primaryColumn(),
             'perPage' => $class::perPage(),
             'actions' => $actions,
+            'lang' => $admin->jsLang(),
             'trashed' => $trashed,
             'can' => [
                 'create' => $admin->can('create', $class), 'update' => $admin->can('update', $class),
@@ -117,9 +139,18 @@ final class AdminController
         try {
             $plan = $class::plan($fields);
             $body = $request->json() ?: $request->all();
-            $result = $this->tables->run($plan, is_array($body) ? $body : [], $class::query($trashed), $admin->url($resource));
+            $body = is_array($body) ? $body : [];
+            $collapse = $class::collapseBy();
+
+            $result = $collapse === null
+                ? $this->tables->run($plan, $body, $class::query($trashed), $admin->url($resource))
+                : $this->collapsedPage($plan, $body, $class, $trashed, $admin->url($resource), $collapse);
         } catch (ResourceAPIException | InvalidArgumentException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        foreach ($fields as $field) {
+            $field->preload($result['data'], $class::primaryColumn());
         }
 
         foreach ($result['data'] as $i => $row) {
@@ -132,6 +163,66 @@ final class AdminController
         }
 
         return response()->json($result);
+    }
+
+    /**
+     * Список со свёрткой (Resource::collapseBy): забирает все подходящие строки порциями по 50, собирает группы
+     * и делит уже группы на страницы, подставляя свои итоги в ответ.
+     *
+     * @param array<string, mixed> $body
+     * @param array{column: string, separator?: string} $collapse
+     * @return array<string, mixed>
+     */
+    private function collapsedPage(mixed $plan, array $body, string $class, bool $trashed, string $url, array $collapse): array
+    {
+        $page = max(1, (int) ($body['page'] ?? 1));
+        $per = max(1, (int) ($body['per_page'] ?? $class::perPage()));
+        $rows = [];
+        $part = ['data' => []];
+
+        for ($p = 1; $p <= 40; $p++) {
+            $part = $this->tables->run($plan, [...$body, 'page' => $p, 'per_page' => 50], $class::query($trashed), $url);
+            $rows = [...$rows, ...$part['data']];
+
+            if ($p >= (int) ($part['paginator']['meta']['pages']['last_page'] ?? 1)) {
+                break;
+            }
+        }
+
+        $groups = [];
+        $column = $collapse['column'];
+        $separator = $collapse['separator'] ?? '.';
+
+        foreach ($rows as $row) {
+            $value = (string) $this->dig($row, $column);
+            $at = $separator === '' ? false : strpos($value, $separator);
+            $key = (string) ($at === false ? $value : substr($value, 0, $at));
+            $tail = $at === false ? '' : substr($value, $at + strlen($separator));
+
+            if (!isset($groups[$key])) {
+                $groups[$key] = $row;
+                $groups[$key][$column] = $key;
+                $groups[$key]['_items'] = [];
+                $groups[$key]['_count'] = 0;
+            } elseif (isset($row['id'], $groups[$key]['id']) && $row['id'] < $groups[$key]['id']) {
+                $groups[$key]['id'] = $row['id'];
+            }
+
+            $tail !== '' && $groups[$key]['_items'][] = $tail;
+            $groups[$key]['_count']++;
+        }
+
+        $groups = array_values($groups);
+        $total = count($groups);
+        $last = max(1, (int) ceil($total / $per));
+        $from = $total === 0 ? 0 : ($page - 1) * $per + 1;
+        $slice = array_slice($groups, ($page - 1) * $per, $per);
+
+        $part['data'] = $slice;
+        $part['paginator']['meta']['pages'] = ['total' => $total, 'current_page' => $page, 'per_page' => $per, 'last_page' => $last];
+        $part['paginator']['meta']['rows'] = ['from' => $from, 'to' => $from === 0 ? 0 : $from + count($slice) - 1];
+
+        return $part;
     }
 
     # ================================================================ форма
@@ -172,6 +263,7 @@ final class AdminController
 
         $rr = new ResourceRequest($request, $record, 'show');
         $values = $res->values($record);
+        $values = $this->withLoaded($values, $res->leaves($rr), $record);
         $rows = [];
         $docs = [];
 
@@ -185,6 +277,14 @@ final class AdminController
             if ($field instanceof Wysiwyg) {
                 $docs[$field->name] = $field->toForm($value);
                 $rows[] = ['label' => $field->label, 'kind' => 'doc', 'name' => $field->name, 'value' => null];
+                continue;
+            }
+
+            if ($field instanceof File && $field->isMedia()) {
+                $rows[] = [
+                    'label' => $field->label, 'kind' => 'media', 'name' => $field->name, 'value' => null,
+                    'items' => is_array($value) ? $value : [], 'image' => $field instanceof \Neo\Presentation\Admin\Fields\Image,
+                ];
                 continue;
             }
 
@@ -218,7 +318,7 @@ final class AdminController
 
         return $this->page($admin, 'admin::pages.delete', [
             'resource' => $class, 'slug' => $resource, 'record' => $record, 'recordTitle' => $res->title($record),
-            'title' => 'Удаление', 'forever' => $record->trashed() || $class::softColumn() === null,
+            'title' => __('admin::ui.delete.title'), 'forever' => $record->trashed() || $class::softColumn() === null,
         ]);
     }
 
@@ -231,7 +331,7 @@ final class AdminController
         $forever = $this->remove($res, $class, $record);
 
         return redirect($admin->url($resource) . ($forever && $class::softColumn() !== null ? '?trashed=1' : ''))
-            ->with('admin_flash', ['type' => 'success', 'text' => $forever ? 'Запись удалена навсегда.' : 'Запись перемещена в корзину.']);
+            ->with('admin_flash', ['type' => 'success', 'text' => $forever ? __('admin::ui.delete.done_forever') : __('admin::ui.delete.done_trash')]);
     }
 
     # ================================================================ массовые действия
@@ -248,6 +348,11 @@ final class AdminController
 
         $found !== null || abort(404);
 
+        # Заглушка экспорта выбранных записей в CSV: страница не перезагружается, пользователь видит сообщение.
+        if ($action === 'export') {
+            return response()->json(['message' => __('admin::ui.actions.export_stub'), 'count' => 0, 'reload' => false]);
+        }
+
         $ids = array_slice(array_values(array_unique(array_map('strval', (array) ($request->json('ids') ?? $request->input('ids', []))))), 0, 200);
         $records = [];
 
@@ -257,7 +362,7 @@ final class AdminController
         }
 
         if ($records === []) {
-            return response()->json(['message' => 'Нет записей, доступных для этого действия.', 'count' => 0], 422);
+            return response()->json(['message' => __('admin::ui.actions.none_available'), 'count' => 0], 422);
         }
 
         $count = 0;
@@ -276,7 +381,7 @@ final class AdminController
             $count = count($records);
         }
 
-        return response()->json(['message' => "Готово: {$count}.", 'count' => $count]);
+        return response()->json(['message' => __('admin::ui.actions.done', ['count' => $count]), 'count' => $count]);
     }
 
     # ================================================================ служебное
@@ -299,14 +404,14 @@ final class AdminController
     {
         [$admin] = $this->open($request, $resource, 'viewAny');
 
-        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => 'Экспорт в CSV пока не реализован.']);
+        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => __('admin::ui.actions.page_export_stub')]);
     }
 
     public function import(Request $request, string $resource): mixed
     {
         [$admin] = $this->open($request, $resource, 'create');
 
-        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => 'Импорт из CSV пока не реализован.']);
+        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => __('admin::ui.actions.import_stub')]);
     }
 
     # ================================================================ внутреннее
@@ -336,6 +441,27 @@ final class AdminController
         ]);
     }
 
+    /**
+     * Переключатель периода (partials/range-switch, заменяется файлом UI/Partials/range-switch.blade.php).
+     * Пустая строка, если у дашборда нет периодов. Состояние (какая кнопка активна) задаёт сервер, JS его только подменяет.
+     */
+    private function rangeSwitch(Admin $admin): string
+    {
+        $ranges = $admin->ranges();
+
+        if ($ranges === []) {
+            return '';
+        }
+
+        $items = [];
+
+        foreach ($ranges as $key => $range) {
+            $items[] = ['key' => (string) $key, 'label' => $range->label, 'active' => (string) $key === $admin->range()];
+        }
+
+        return (string) view($admin->view('partials.range-switch'), ['admin' => $admin, 'ranges' => $items, 'range' => $admin->range()]);
+    }
+
     /** @param list<Renderable> $tree */
     private function renderTree(array $tree, Admin $admin): string
     {
@@ -360,12 +486,14 @@ final class AdminController
     private function actionsFor(Resource $res, bool $trashed): array
     {
         $builtin = $trashed
-            ? [Action::make('restore', 'Восстановить')->icon('fa-solid fa-rotate-left')->can('restore'),
-               Action::make('delete', 'Удалить навсегда')->icon('fa-solid fa-trash')->danger()->confirm('Стереть выбранные записи навсегда?')->can('delete')]
-            : [Action::make('delete', $res::softColumn() !== null ? 'В корзину' : 'Удалить')->icon('fa-solid fa-trash')->danger()
-                ->confirm($res::softColumn() !== null ? 'Переместить выбранные записи в корзину?' : 'Удалить выбранные записи навсегда?')->can('delete')];
+            ? [Action::make('restore', __('admin::ui.actions.restore'))->icon('fa-solid fa-rotate-left')->can('restore'),
+               Action::make('delete', __('admin::ui.actions.delete_forever'))->icon('fa-solid fa-trash')->danger()->confirm(__('admin::ui.actions.confirm_forever'))->can('delete')]
+            : [Action::make('delete', $res::softColumn() !== null ? __('admin::ui.actions.to_trash') : __('admin::ui.actions.delete'))->icon('fa-solid fa-trash')->danger()
+                ->confirm($res::softColumn() !== null ? __('admin::ui.actions.confirm_trash') : __('admin::ui.actions.confirm_delete'))->can('delete')];
 
-        return [...$builtin, ...($trashed ? [] : $res->actions())];
+        $export = Action::make('export', __('admin::ui.actions.export'))->icon('fa-solid fa-file-csv')->can('view');
+
+        return [...$builtin, $export, ...($trashed ? [] : $res->actions())];
     }
 
     /** Корзина чистится сама: иногда, при открытии списка удалённых (лотерея, как у сессий). */
@@ -381,6 +509,8 @@ final class AdminController
     /** @return bool true — запись стёрта навсегда */
     private function remove(Resource $res, string $class, Model $record): bool
     {
+        $res->deleting($record);
+
         if ($class::softColumn() === null || $record->trashed()) {
             $values = $res->values($record);
             $record->forceDelete();
@@ -432,6 +562,22 @@ final class AdminController
         return $current instanceof Model ? ($current->toArray()[$column] ?? $current->getAttribute($column)) : null;
     }
 
+    /**
+     * Значения полей, которые берутся не из колонки (Field::loadUsing(): связи через pivot и т.п.).
+     *
+     * @param array<string, mixed> $values
+     * @param list<Field> $fields
+     * @return array<string, mixed>
+     */
+    private function withLoaded(array $values, array $fields, Model $record): array
+    {
+        foreach ($fields as $field) {
+            $field->hasLoader() && $values[$field->name] = $field->load($record);
+        }
+
+        return $values;
+    }
+
     # ---------------------------------------------------------------- форма
 
     private function form(Admin $admin, Request $request, string $class, Resource $res, ?Model $record, string $mode): mixed
@@ -440,7 +586,7 @@ final class AdminController
         $tree = $this->prune($res->fields($rr));
         $leaves = $this->flatten($tree);
         $creating = $record === null;
-        $values = $record === null ? [] : $res->values($record);
+        $values = $record === null ? [] : $this->withLoaded($res->values($record), $leaves, $record);
         $old = (array) session('admin_old', []);
         $errors = $this->groupErrors((array) session('admin_errors', []), $leaves);
 
@@ -505,11 +651,12 @@ final class AdminController
         $state = [
             'form' => $form, 'errors' => $errors, 'ui' => $sets === [] ? new \stdClass() : $sets,
             'blanks' => $blanks, 'setters' => $setters, 'selects' => $selects, 'files' => $files,
+            'lang' => $admin->jsLang(),
         ];
 
         return $this->page($admin, 'admin::pages.form', [
             'resource' => $class, 'slug' => $slug, 'record' => $record, 'creating' => $creating,
-            'title' => $creating ? 'Создание: ' . $class::label() : 'Редактирование: ' . $res->title($record),
+            'title' => $creating ? __('admin::ui.form.creating_title', ['label' => $class::label()]) : __('admin::ui.form.editing_title', ['title' => $res->title($record)]),
             'action' => $creating ? $admin->url($slug) : $admin->url($slug . '/' . $record->getKey()),
             'cancel' => $creating ? $admin->url($slug) : $admin->url($slug . '/' . $record->getKey()),
             'body' => $body,
@@ -636,16 +783,23 @@ final class AdminController
 
             return $back->with('admin_errors', $validator->errors())
                 ->with('admin_old', $this->flashable($request))
-                ->with('admin_flash', ['type' => 'error', 'text' => 'Проверьте поля формы.']);
+                ->with('admin_flash', ['type' => 'error', 'text' => __('admin::ui.form.check_fields')]);
         }
 
         $meta = $class::metadata();
         $model = $record ?? new ($class::modelClass())();
         $before = $record === null ? [] : $res->values($record);
-        $assign = [];
+        $assign = $later = [];
 
         foreach ($fields as $field) {
+            $field->original = $before[$field->name] ?? null;
             $value = $field->fromInput($data[$field->name], $request);
+
+            # Поле со своим сохранением (связи через pivot): пишется после самой модели, в её колонки не попадает.
+            if ($field->hasSaver()) {
+                $later[] = [$field, $value];
+                continue;
+            }
 
             if ($value === Field::SKIP) {
                 continue;
@@ -658,7 +812,12 @@ final class AdminController
             $assign[$field->name] = $value;
         }
 
+        $assign = $res->filling($request, $creating ? null : $record, $assign);
         $model->forceFill($assign)->save();
+
+        foreach ($later as [$field, $value]) {
+            $field->persist($model, $value, $request);
+        }
 
         foreach ($fields as $field) {
             if ($field instanceof File && array_key_exists($field->name, $assign) && !empty($before[$field->name]) && $before[$field->name] !== $assign[$field->name]) {
@@ -667,7 +826,7 @@ final class AdminController
         }
 
         return redirect($admin->url($slug . '/' . $model->getKey()))
-            ->with('admin_flash', ['type' => 'success', 'text' => $creating ? 'Запись создана.' : 'Изменения сохранены.']);
+            ->with('admin_flash', ['type' => 'success', 'text' => $creating ? __('admin::ui.form.created') : __('admin::ui.form.saved')]);
     }
 
     /** Введённое без паролей и служебных полей: уходит во flash-сессию для повторного показа формы. */

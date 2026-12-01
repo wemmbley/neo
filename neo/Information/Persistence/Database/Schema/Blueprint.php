@@ -92,6 +92,12 @@ class Blueprint
         return $this->add('text', $name);
     }
 
+    /** TEXT в MySQL ограничен 64 КБ; longText: до 4 ГБ (в sqlite обычный text). */
+    public function longText(string $name): ColumnDefinition
+    {
+        return $this->add('longText', $name);
+    }
+
     public function boolean(string $name): ColumnDefinition
     {
         return $this->add('boolean', $name);

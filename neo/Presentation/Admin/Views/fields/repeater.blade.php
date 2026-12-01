@@ -8,14 +8,14 @@
                     {!! $child->render() !!}
                 @endforeach
             </div>
-            <button type="button" w-on="click:removeRow('{{ $field->name }}', i)" class="mt-6 rounded px-2 py-1 text-[#8795a8] transition hover:bg-red-50 hover:text-red-600" title="Удалить строку">
+            <button type="button" w-on="click:removeRow('{{ $field->name }}', i)" class="mt-6 rounded px-2 py-1 text-[#8795a8] transition hover:bg-red-50 hover:text-red-600" title="{{ __('admin::ui.common.delete') }}">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
     </div>
 
     <button type="button" w-on="click:addRow('{{ $field->name }}')" class="mt-3 rounded-md border border-dashed border-[#c3cddb] px-3 py-1.5 text-sm text-[#52606d] transition hover:border-[#2d7ff9] hover:text-[#2d7ff9]">
-        <i class="fa-solid fa-plus mr-1"></i>Добавить
+        <i class="fa-solid fa-plus mr-1"></i>{{ __('admin::ui.common.add') }}
     </button>
 
     @if($field->help)

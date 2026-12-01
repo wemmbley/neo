@@ -6,6 +6,7 @@ namespace Neo\Information\Persistence\ORM;
 
 use Closure;
 use Neo\Information\Persistence\Database\Query\Builder as QueryBuilder;
+use Neo\Information\Persistence\ORM\Casts\DateCaster;
 use Neo\Information\Persistence\ORM\Exceptions\ModelNotFoundException;
 
 /**
@@ -251,6 +252,132 @@ class Builder
         return $model;
     }
 
+    # ------------------------------------------------- массовые записи
+
+    /**
+     * Массовое удаление. Для моделей с #[SoftDeletes] это мягкое удаление (ставит метку),
+     * а не физический DELETE: раньше `User::where(...)->delete()` стирал строки в обход SoftDeletes.
+     * Физически: forceDelete().
+     */
+    public function delete(): int
+    {
+        $column = $this->model::metadata()->softDeleteColumn;
+
+        return $column === null
+            ? $this->query->delete()
+            : $this->query->update([$column => date(DateCaster::FORMAT)]);
+    }
+
+    /** Физическое массовое удаление (в обход мягкого). */
+    public function forceDelete(): int
+    {
+        return $this->query->delete();
+    }
+
+    /** Вернуть мягко удалённые записи, подходящие под условия. */
+    public function restore(): int
+    {
+        $column = $this->model::metadata()->softDeleteColumn;
+
+        if ($column === null) {
+            throw new \LogicException(get_class($this->model) . ' не использует #[SoftDeletes].');
+        }
+
+        return (clone $this)->onlyTrashed()->toBase()->update([$column => null]);
+    }
+
+    /**
+     * Массовое обновление: ключи могут быть именами свойств ($emailVerifiedAt) или колонок;
+     * updated_at обновляется, как при save().
+     *
+     * @param array<string, mixed> $values
+     */
+    public function update(array $values): int
+    {
+        $mapped = [];
+
+        foreach ($values as $key => $value) {
+            $mapped[$this->columnFor((string) $key)] = $value;
+        }
+
+        if ($this->model::metadata()->timestamps && !array_key_exists('updated_at', $mapped)) {
+            $mapped['updated_at'] = date(DateCaster::FORMAT);
+        }
+
+        return $this->query->update($mapped);
+    }
+
+    # ------------------------------------------------- свойства → колонки
+
+    /** Методы, у которых первый аргумент это колонка (или массив колонка => значение у where). */
+    private const COLUMN_FIRST = [
+        'where', 'orwhere', 'wherein', 'wherenotin', 'wherenull', 'wherenotnull', 'wherebetween',
+        'orderby', 'orderbydesc', 'latest', 'oldest', 'value', 'sum', 'max', 'min', 'avg', 'count',
+        'increment', 'decrement',
+    ];
+
+    /** Все аргументы это колонки. */
+    private const COLUMN_ALL = ['select', 'addselect', 'groupby'];
+
+    /**
+     * Имя свойства модели → имя колонки: `User::where('emailVerifiedAt', ...)` работает так же,
+     * как `where('email_verified_at', ...)`. Выражения (`users.id`, `count(*)`, `a as b`) не трогаются.
+     */
+    public function columnFor(string $key): string
+    {
+        if ($key === '*' || strpbrk($key, '. (') !== false) {
+            return $key;
+        }
+
+        $field = $this->model::metadata()->fields[$key] ?? null;
+
+        return $field === null ? $key : $field->column;
+    }
+
+    /** @param array<int|string, mixed> $args */
+    private function mapColumnArguments(string $method, array $args): array
+    {
+        $name = strtolower($method);
+
+        if (in_array($name, self::COLUMN_ALL, true)) {
+            return array_map(fn (mixed $a) => is_string($a) ? $this->columnFor($a) : $a, $args);
+        }
+
+        if ($name === 'wherecolumn') {
+            foreach ([0, 2] as $i) {
+                isset($args[$i]) && is_string($args[$i]) && $args[$i] = $this->columnFor($args[$i]);
+            }
+
+            return $args;
+        }
+
+        if ($name === 'pluck') {
+            foreach ([0, 1] as $i) {
+                isset($args[$i]) && is_string($args[$i]) && $args[$i] = $this->columnFor($args[$i]);
+            }
+
+            return $args;
+        }
+
+        if (!in_array($name, self::COLUMN_FIRST, true) || !isset($args[0])) {
+            return $args;
+        }
+
+        if (is_string($args[0])) {
+            $args[0] = $this->columnFor($args[0]);
+        } elseif (is_array($args[0])) {
+            $mapped = [];
+
+            foreach ($args[0] as $k => $v) {
+                $mapped[is_string($k) ? $this->columnFor($k) : $k] = $v;
+            }
+
+            $args[0] = $mapped;
+        }
+
+        return $args;
+    }
+
     # ------------------------------------------------------------ pagination
 
     /**
@@ -297,7 +424,7 @@ class Builder
             return (self::$macros[$method])->call($this, ...$args);
         }
 
-        $result = $this->query->{$method}(...$args);
+        $result = $this->query->{$method}(...$this->mapColumnArguments($method, $args));
 
         return $result instanceof QueryBuilder ? $this : $result;
     }

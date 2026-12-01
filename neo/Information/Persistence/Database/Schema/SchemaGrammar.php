@@ -185,7 +185,7 @@ final class SchemaGrammar
             return match ($c->type) {
                 'integer', 'bigInteger' => 'integer',
                 'string' => 'varchar(' . ($p['length'] ?? 255) . ')',
-                'text', 'json' => 'text',
+                'text', 'longText', 'json' => 'text',
                 'boolean' => 'tinyint(1)',
                 'float' => 'float',
                 'decimal' => 'numeric(' . $p['total'] . ', ' . $p['places'] . ')',
@@ -200,6 +200,7 @@ final class SchemaGrammar
             'bigInteger' => 'bigint',
             'string' => 'varchar(' . ($p['length'] ?? 255) . ')',
             'text' => 'text',
+            'longText' => 'longtext',
             'json' => 'json',
             'boolean' => 'tinyint(1)',
             'float' => 'double',

@@ -202,10 +202,11 @@ class ValidateCommand extends Command
         }
 
         $tz = date_default_timezone_get();
+        $want = trim((string) env('APP_TIMEZONE', 'UTC')) ?: 'UTC';
 
-        $tz === 'UTC'
-            ? $this->pass('Часовой пояс UTC')
-            : $this->notice("Часовой пояс {$tz}: ядро рассчитано на UTC.");
+        $tz === $want
+            ? $this->pass("Часовой пояс {$tz} (APP_TIMEZONE)")
+            : $this->notice("Часовой пояс PHP {$tz}, а APP_TIMEZONE={$want}.", 'Проверьте .env: пояс приложения берётся только оттуда.');
     }
 
     // ------------------------------------------------------------------

@@ -25,6 +25,7 @@ return [
         #base_path('neo/Information/Transfer/Tests'),
         #base_path('neo/Information/Validator/Tests'),
         #base_path('neo/Information/Persistence/Storage/Tests'),
+        #base_path('neo/Information/Media/Tests'),
         #base_path('neo/Network/Cookie/Tests'),
         #base_path('neo/Network/Session/Tests'),
         #base_path('neo/Network/Http/Tests'),

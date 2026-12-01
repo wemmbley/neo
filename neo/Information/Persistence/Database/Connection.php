@@ -210,16 +210,21 @@ class Connection
     private function bind(PDOStatement $stmt, array $bindings): void
     {
         foreach (array_values($bindings) as $i => $value) {
+            # Объекты PDO не принимает: приводим к скаляру до выбора типа.
+            $value = match (true) {
+                $value instanceof \DateTimeInterface => $value->format('Y-m-d H:i:s'),
+                $value instanceof \BackedEnum => $value->value,
+                $value instanceof \Stringable => (string) $value,
+                is_array($value) => throw new \InvalidArgumentException('Массив нельзя передать параметром SQL (для IN используйте whereIn).'),
+                default => $value,
+            };
+
             $type = match (true) {
                 is_int($value) => PDO::PARAM_INT,
                 is_bool($value) => PDO::PARAM_BOOL,
                 $value === null => PDO::PARAM_NULL,
                 default => PDO::PARAM_STR,
             };
-
-            if ($value instanceof \DateTimeInterface) {
-                $value = $value->format('Y-m-d H:i:s');
-            }
 
             $stmt->bindValue($i + 1, $value, $type);
         }
@@ -296,7 +301,12 @@ class Connection
             try {
                 $result = $callback($this);
             } catch (Throwable $e) {
-                $this->rollBack();
+                try {
+                    $this->rollBack();
+                } catch (Throwable) {
+                    # Откат мог упасть из-за разорванного соединения или неявного коммита DDL: пользователю важна исходная ошибка.
+                    $this->transactions = 0;
+                }
 
                 if ($attempt < $attempts && $this->transactions === 0 && $this->causedByDeadlock($e)) {
                     usleep(random_int(500, 3000) * $attempt); # разводим конкурирующие повторы

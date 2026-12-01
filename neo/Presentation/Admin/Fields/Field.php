@@ -6,7 +6,9 @@ namespace Neo\Presentation\Admin\Fields;
 
 use Closure;
 use Neo\Information\Structures\Str;
+use Neo\Information\Persistence\ORM\Model;
 use Neo\Network\Http\Request;
+use Neo\Presentation\Admin\UI;
 
 /**
  * Базовое поле. Одно поле описывает всё сразу: колонку таблицы, элемент формы и значение на странице записи.
@@ -32,9 +34,18 @@ abstract class Field
     public bool $onForm = true;
     public bool $onDetail = true;
     public bool $readonly = false;
+
+    /** Поле без собственной колонки (файлы Media): не попадает в запрос таблицы, фильтры и сортировку. */
+    public bool $virtual = false;
+
+    /** Класс модели ресурса: выставляет Resource::leaves(), нужен полям, которые ходят в связанные данные. */
+    public ?string $modelClass = null;
     public mixed $default = null;
     public ?string $help = null;
     public ?string $placeholder = null;
+
+    /** Значение колонки до сохранения (при создании null): контроллер задаёт его перед fromInput(). */
+    public mixed $original = null;
 
     /** Имя Wex-рендерера ячейки таблицы или null — просто текст. */
     public ?string $renderer = null;
@@ -55,10 +66,14 @@ abstract class Field
 
     protected ?Closure $displayUsing = null;
     protected ?Closure $fillUsing = null;
+    protected ?Closure $loadUsing = null;
+    protected ?Closure $saveUsing = null;
 
     final public function __construct(public string $label, ?string $name = null)
     {
-        $this->name = $name ?? Str::snake(str_replace([' ', '-'], '_', $label));
+        $key = UI::isKey($label);
+        $this->name = $name ?? Str::snake(str_replace([' ', '-'], '_', $key ? (string) substr((string) strrchr($label, '.'), 1) : $label));
+        $this->label = UI::text($label);
 
         if (str_contains($this->name, '.')) {
             $this->onForm = false;
@@ -173,7 +188,7 @@ abstract class Field
 
     public function help(string $text): static
     {
-        $this->help = $text;
+        $this->help = UI::text($text);
 
         return $this;
     }
@@ -199,6 +214,48 @@ abstract class Field
         $this->fillUsing = $callback;
 
         return $this;
+    }
+
+    /**
+     * Значение поля берётся не из колонки: fn (Model $record): mixed. Для связей через pivot (роли, теги).
+     * Такое поле почти всегда нужно скрыть из таблицы: ->hideFromIndex().
+     */
+    public function loadUsing(Closure $callback): static
+    {
+        $this->loadUsing = $callback;
+
+        return $this;
+    }
+
+    /**
+     * Своё сохранение после записи модели: fn (Model $model, mixed $value, Request $request): void.
+     * Значение в колонки модели не попадает. Пример: fn ($user, $ids) => $user->syncRoles(...$ids).
+     */
+    public function saveUsing(Closure $callback): static
+    {
+        $this->saveUsing = $callback;
+
+        return $this;
+    }
+
+    public function hasLoader(): bool
+    {
+        return $this->loadUsing !== null;
+    }
+
+    public function hasSaver(): bool
+    {
+        return $this->saveUsing !== null;
+    }
+
+    public function load(Model $record): mixed
+    {
+        return $this->loadUsing === null ? null : ($this->loadUsing)($record);
+    }
+
+    public function persist(Model $model, mixed $value, Request $request): void
+    {
+        $this->saveUsing !== null && ($this->saveUsing)($model, $value, $request);
     }
 
     # ---------------------------------------------------------------- поведение
@@ -250,6 +307,14 @@ abstract class Field
         return $this->displayUsing !== null ? ($this->displayUsing)($value, $row) : $value;
     }
 
+    /**
+     * Вызывается перед выводом страницы таблицы: один раз на все строки, чтобы поле могло одним запросом
+     * подгрузить связанные данные (не N+1).
+     *
+     * @param list<array<string, mixed>> $rows строки страницы
+     */
+    public function preload(array $rows, string $primaryColumn): void {}
+
     /** Колонка DataTable. */
     public function column(): array
     {
@@ -271,7 +336,7 @@ abstract class Field
 
     public function render(array $context = []): string
     {
-        return (string) view($this->view, ['field' => $this] + $context);
+        return (string) view(UI::field($this->view), ['field' => $this] + $context);
     }
 
     private function flat(array $rules): array

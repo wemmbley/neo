@@ -8,6 +8,14 @@ return [
     'debug'    => env('APP_DEBUG', false),
 
     #
+    # Часовой пояс приложения. Источник истины — .env (APP_TIMEZONE).
+    # По нему выставляются date_default_timezone_set() и time_zone сессии MySQL,
+    # поэтому даты PHP и NOW()/CURRENT_TIMESTAMP в БД всегда совпадают.
+    # Хранить в UTC (рекомендуется) — оставьте UTC.
+    #
+    'timezone' => env('APP_TIMEZONE', 'UTC'),
+
+    #
     # Операционка. Доступно: unix, win.
     # Влияет на симлинки, пути, и другое.
     #
@@ -39,6 +47,7 @@ return [
         \Neo\Network\Session\SessionServiceProvider::class,
         \Neo\Security\SecurityServiceProvider::class,
         \Neo\Information\Persistence\ORM\ORMServiceProvider::class,
+        \Neo\Information\Media\MediaServiceProvider::class,
         \Neo\Network\ResourceAPI\ResourceAPIServiceProvider::class,
         \Neo\Information\Faker\FakerServiceProvider::class,
         \Neo\Information\Datetime\DatetimeServiceProvider::class,

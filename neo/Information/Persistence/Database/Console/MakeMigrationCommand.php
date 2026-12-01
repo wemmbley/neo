@@ -8,7 +8,7 @@ use Neo\Foundation\Console\Commands\Command;
 
 class MakeMigrationCommand extends Command
 {
-    protected string $signature = 'make:migration {name} {--create=} {--table=}';
+    protected string $signature = 'make:migration {name} {--create= : Имя создаваемой таблицы} {--table= : Имя существующей таблицы (расширение)} {--legacy : Старый формат up()/down() вместо декларативного table()}';
     protected string $description = 'Создаёт файл миграции';
 
     public function handle(): int
@@ -21,6 +21,36 @@ class MakeMigrationCommand extends Command
 
         $create = $this->option('create');
         $table = $this->option('table');
+
+        if (!$this->option('legacy')) {
+            $body = $create
+                ? "Schema::create('{$create}', function (Blueprint \$table): void {\n            \$table->id();\n            \$table->timestamps();\n        });"
+                : ($table ? "Schema::extend('{$table}', function (Blueprint \$table): void {\n            //\n        });" : '//');
+
+            file_put_contents($file, <<<PHP
+<?php
+
+declare(strict_types=1);
+
+use Neo\\Information\\Persistence\\Database\\Facades\\Schema;
+use Neo\\Information\\Persistence\\Database\\Migrations\\Migration;
+use Neo\\Information\\Persistence\\Database\\Schema\\Blueprint;
+
+// Декларативная миграция: описывает желаемое состояние, откат считается автоматически (migrate:rollback).
+return new class extends Migration
+{
+    public function table(): void
+    {
+        {$body}
+    }
+};
+
+PHP);
+
+            $this->info("Created: {$file}");
+
+            return self::SUCCESS;
+        }
 
         $up = $create
             ? "Schema::create('{$create}', function (Blueprint \$table): void {\n            \$table->id();\n            \$table->timestamps();\n        });"

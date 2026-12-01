@@ -9,13 +9,18 @@ use DateTimeImmutable;
 use DateTimeInterface;
 
 /**
- * Единственное место, которое знает про Chronos. Поправьте две константы под реальные пути.
- * Если класса нет, используется нативный DateTime / DateTimeImmutable.
+ * Даты моделей. По умолчанию 'datetime' / 'date' дают нативные DateTime / DateTimeImmutable.
+ * Chronos (Neo\Information\Datetime\Chronos) не является DateTimeInterface, поэтому он подключается явно:
+ * свойство типа Chronos или `#[Cast('chronos')]`. MUTABLE / IMMUTABLE оставлены как точка подмены:
+ * класс по этим именам должен реализовывать DateTimeInterface, иначе берутся нативные.
  */
 final class DateCaster
 {
     public const MUTABLE = 'Neo\\Support\\Chronos';
     public const IMMUTABLE = 'Neo\\Support\\ChronosImmutable';
+
+    /** Имя класса Chronos ядра. */
+    public const CHRONOS = \Neo\Information\Datetime\Chronos::class;
 
     public const FORMAT = 'Y-m-d H:i:s';
 
@@ -27,7 +32,10 @@ final class DateCaster
         }
 
         if ($value instanceof DateTimeInterface) {
-            $value = $value->format(self::FORMAT);
+            # Момент сохраняется: приводим к поясу приложения, иначе «настенное» время чужого пояса потеряет смещение.
+            $value = DateTimeImmutable::createFromInterface($value)
+                ->setTimezone(new \DateTimeZone(date_default_timezone_get()))
+                ->format(self::FORMAT);
         }
 
         $string = is_int($value) || (is_string($value) && ctype_digit($value)) ? '@' . $value : (string) $value;
@@ -39,6 +47,6 @@ final class DateCaster
 
     private static function resolve(string $preferred, bool $immutable): string
     {
-        return class_exists($preferred) ? $preferred : ($immutable ? DateTimeImmutable::class : DateTime::class);
+        return class_exists($preferred) && is_a($preferred, DateTimeInterface::class, true) ? $preferred : ($immutable ? DateTimeImmutable::class : DateTime::class);
     }
 }

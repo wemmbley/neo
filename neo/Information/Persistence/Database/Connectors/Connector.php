@@ -114,9 +114,9 @@ final class Connector
         # Часовой пояс и sql_mode одним запросом: на каждое новое соединение пула одним кругом до сервера меньше.
         $assign = [];
 
-        if (!empty($c['timezone'])) {
-            $assign[] = "time_zone = '" . $c['timezone'] . "'";
-        }
+        # Пояс сессии = пояс PHP (APP_TIMEZONE), иначе NOW() и значения, записанные из PHP, разъедутся.
+        # DB_TIMEZONE (config 'timezone') переопределяет: смещение '+03:00' или имя пояса PHP.
+        $assign[] = "time_zone = '" . $this->sessionOffset($c['timezone'] ?? null) . "'";
 
         $assign[] = ($c['strict'] ?? true)
             ? "sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'"
@@ -125,6 +125,29 @@ final class Connector
         $pdo->exec('SET ' . implode(', ', $assign));
 
         return $pdo;
+    }
+
+    /**
+     * Смещение для SET time_zone: именованный пояс MySQL знает только при загруженных tz-таблицах,
+     * поэтому переводим в числовое смещение на текущий момент (соединения в пуле живут не дольше max_lifetime).
+     */
+    private function sessionOffset(mixed $timezone): string
+    {
+        $timezone = trim((string) ($timezone ?? ''));
+
+        if ($timezone === '') {
+            $timezone = date_default_timezone_get();
+        }
+
+        if (preg_match('/^[+-](0\d|1[0-3]):[0-5]\d$/', $timezone) === 1) {
+            return $timezone;
+        }
+
+        try {
+            return (new \DateTimeImmutable('now', new \DateTimeZone($timezone)))->format('P');
+        } catch (\Throwable) {
+            throw new DatabaseException("Некорректный часовой пояс БД [{$timezone}]: укажите смещение (+02:00) или имя пояса (Europe/Kyiv).");
+        }
     }
 
     /** `url` вида mysql://user:pass@host:3306/db переопределяет остальные поля. */

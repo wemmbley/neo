@@ -7,6 +7,7 @@ namespace Neo\Information\Persistence\ORM\Casts;
 use BackedEnum;
 use DateTimeInterface;
 use JsonSerializable;
+use Neo\Information\Datetime\Chronos;
 use Stringable;
 
 /**
@@ -18,7 +19,7 @@ final class Caster
     private static array $kinds = [];
 
     private const K_CLASS = 0, K_INT = 1, K_FLOAT = 2, K_STRING = 3, K_BOOL = 4, K_ARRAY = 5, K_OBJECT = 6,
-        K_DATETIME = 7, K_IMMUTABLE_DATETIME = 8, K_DATE = 9, K_IMMUTABLE_DATE = 10;
+        K_DATETIME = 7, K_IMMUTABLE_DATETIME = 8, K_DATE = 9, K_IMMUTABLE_DATE = 10, K_CHRONOS = 11;
 
     /** Тип приведения определяется один раз на строку-описание, а не strtolower() на каждое значение. */
     private static function kind(string $cast): int
@@ -40,6 +41,7 @@ final class Caster
             'immutable_datetime' => self::K_IMMUTABLE_DATETIME,
             'date' => self::K_DATE,
             'immutable_date' => self::K_IMMUTABLE_DATE,
+            'chronos' => self::K_CHRONOS,
             default => self::K_CLASS,
         };
     }
@@ -61,6 +63,7 @@ final class Caster
             self::K_IMMUTABLE_DATETIME => DateCaster::make($value, true),
             self::K_DATE => DateCaster::make($value, false, null, true),
             self::K_IMMUTABLE_DATE => DateCaster::make($value, true, null, true),
+            self::K_CHRONOS => self::chronos(DateCaster::CHRONOS, $value),
             default => self::toClass($value, $cast),
         };
     }
@@ -74,7 +77,10 @@ final class Caster
 
         return match (true) {
             $value === null => null,
-            $value instanceof DateTimeInterface => $value->format(DateCaster::FORMAT),
+            $value instanceof DateTimeInterface => \DateTimeImmutable::createFromInterface($value)
+                ->setTimezone(new \DateTimeZone(date_default_timezone_get()))
+                ->format(DateCaster::FORMAT),
+            $value instanceof Chronos => $value->setTimezone(date_default_timezone_get())->format(DateCaster::FORMAT),
             $value instanceof BackedEnum => $value->value,
             is_bool($value) => (int) $value,
             is_array($value), $value instanceof JsonSerializable => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -82,6 +88,18 @@ final class Caster
             is_object($value) => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             default => $value,
         };
+    }
+
+    /** @param class-string<Chronos> $class */
+    private static function chronos(string $class, mixed $value): Chronos
+    {
+        if ($value instanceof $class) {
+            return $value;
+        }
+
+        $string = is_int($value) || (is_string($value) && ctype_digit($value)) ? '@' . $value : $value;
+
+        return $class::parse($string);
     }
 
     private static function toClass(mixed $value, string $class): mixed
@@ -92,6 +110,10 @@ final class Caster
 
         if (is_a($class, BackedEnum::class, true)) {
             return $value instanceof $class ? $value : $class::from($value);
+        }
+
+        if (is_a($class, Chronos::class, true)) {
+            return self::chronos($class, $value);
         }
 
         if (is_a($class, DateTimeInterface::class, true)) {

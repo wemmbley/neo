@@ -11,6 +11,57 @@ return [
     'title' => env('ADMIN_TITLE', 'Neo Admin'),
 
     #
+    # UI-директория приложения: свои поля (Fields), шаблоны виджетов (Widgets) и замена частей каркаса (Partials).
+    # Одноимённый файл в Fields заменяет базовое поле (UI/Fields/Text.blade.php вместо admin::fields.text).
+    #
+    # Право входа в админку для не-администраторов (роль devops и т.п.). Администраторы входят по роли. Пусто — отключить.
+    #
+    'access_permission' => 'admin.access',
+
+    #
+    # Мониторинг сайта (демон php cli serve:monitor): пункт меню «Система → Мониторинг» и адрес /admin/monitoring
+    # видны только пользователям с этим правом (прямым или через роль). Адрес и токен демона берутся из config monitor.
+    #
+    'monitoring' => [
+        'enabled' => true,
+        'permission' => 'monitoring.view',
+    ],
+
+    #
+    'ui' => base_path('app/Admin/UI'),
+
+    #
+    # Свой комплект переводов интерфейса админки (папки Ru, En, Ua; файл Ui.php). Если папка есть, она заменяет встроенный комплект
+    # целиком. Создать копию для правки: php cli admin:publish lang
+    #
+    'lang' => base_path('app/Admin/Lang'),
+
+    #
+    # Верхняя панель. «site» — ссылка на сайт рядом с логотипом (false — скрыть).
+    # «links» (слева, после «На сайт») и «right» (справа, перед email): ['label', 'url', 'icon', 'target'].
+    # Вёрстку целиком можно заменить файлом app/Admin/UI/Partials/toolbar.blade.php.
+    #
+    'toolbar' => [
+        'site' => ['label' => 'admin::ui.toolbar.site', 'url' => '/', 'icon' => 'fa-solid fa-arrow-up-right-from-square', 'target' => '_blank'],
+        'links' => [],
+        'right' => [],
+    ],
+
+    #
+    # Боковое меню. badge_class — классы цвета бейджа по умолчанию (переопределяются в ресурсе: public static ?string $badgeClass).
+    #
+    'menu' => [
+        # Порядок отсеков: названия $section в нужной последовательности (остальные идут после). Также Resource::$sectionOrder / $groupOrder.
+        'sections' => [],
+
+        'badge_class' => 'bg-[#2d7ff9]/10 text-[#2d7ff9]',
+
+        # Маячок у закрытой группы, где у пунктов есть бейдж. enabled=false отключает совсем, class — цвет, hide_open — прятать на открытой группе.
+        # На уровне ресурса: public static ?bool $badgeDot, public static ?string $badgeDotClass.
+        'dot' => ['enabled' => true, 'class' => 'bg-[#2d7ff9]', 'hide_open' => true],
+    ],
+
+    #
     # Где лежат ресурсы приложения (*Resource.php) и их пространство имён.
     #
     'path' => base_path('app/Admin/Resources'),

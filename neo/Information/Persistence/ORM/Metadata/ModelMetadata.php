@@ -107,11 +107,30 @@ final class ModelMetadata
             }
         }
 
+        # $primaryKey = 'user_id' при свойстве $userId: ключ сопоставляется со свойством по имени колонки.
+        if (!in_array($pk, array_map(static fn (ReflectionProperty $p): string => $p->getName(), $publicProps), true)) {
+            foreach ($publicProps as $p) {
+                $col = $this->attr($p, Column::class)?->name ?? $this->attr($p, Config::class)?->column ?? self::columnName($p->getName());
+
+                if ($p->getName() !== $pk && $col === $pk) {
+                    $pk = $p->getName();
+                    break;
+                }
+            }
+        }
+
         $this->primaryProperty = $pk;
         $this->incrementing = $autoIncrement;
 
         foreach ($publicProps as $p) {
             $field = $this->buildField($p, $d, $pk, $autoIncrement);
+
+            if (isset($this->columns[$field->column])) {
+                throw new \LogicException(
+                    "{$class}: свойства \${$this->columns[$field->column]} и \${$field->property} указывают на одну колонку [{$field->column}]."
+                );
+            }
+
             $this->fields[$field->property] = $field;
             $this->columns[$field->column] = $field->property;
         }
@@ -121,7 +140,7 @@ final class ModelMetadata
         $soft = $this->classAttribute($ref, SoftDeletes::class);
         $this->softDeleteColumn = $soft === null
             ? null
-            : (isset($this->fields[$soft->property]) ? $this->fields[$soft->property]->column : Str::snake($soft->property));
+            : (isset($this->fields[$soft->property]) ? $this->fields[$soft->property]->column : self::columnName($soft->property));
 
         foreach ($ref->getAttributes(ObservedBy::class) as $a) {
             array_push($this->observers, ...(array) $a->newInstance()->observers);
@@ -157,7 +176,8 @@ final class ModelMetadata
 
         $type = $p->getType();
         $typeName = $type instanceof ReflectionNamedType ? $type->getName() : null;
-        $column = $col?->name ?? $cfg?->column ?? $name;
+        # Без явного имени колонка выводится из свойства: $userEmail → user_email (атрибут Column не нужен).
+        $column = $col?->name ?? $cfg?->column ?? self::columnName($name);
 
         # Классические массивы: $fillable разрешает только перечисленные, $guarded запрещает.
         $classicFillable = (array) ($d['fillable'] ?? []);
@@ -197,13 +217,29 @@ final class ModelMetadata
         );
     }
 
+    /**
+     * Имя колонки по имени свойства: camelCase → snake_case, аббревиатуры не рвутся
+     * (userEmail → user_email, userID → user_id, apiURLKey → api_url_key, address2Line → address2_line).
+     * Для имён таблиц используется прежний Str::snake(): их формат менять нельзя.
+     */
+    public static function columnName(string $property): string
+    {
+        if (!preg_match('/[A-Z]/', $property)) {
+            return $property;
+        }
+
+        $snake = preg_replace('/(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/', '_', $property);
+
+        return strtolower((string) $snake);
+    }
+
     private function inferCast(?string $type): ?string
     {
         return match (true) {
             $type === null => null,
             in_array($type, ['int', 'float', 'string', 'bool', 'array'], true) => $type,
             enum_exists($type) && is_a($type, BackedEnum::class, true) => $type,
-            class_exists($type) && is_a($type, DateTimeInterface::class, true) => $type,
+            class_exists($type) && (is_a($type, DateTimeInterface::class, true) || is_a($type, \Neo\Information\Datetime\Chronos::class, true)) => $type,
             default => null,
         };
     }

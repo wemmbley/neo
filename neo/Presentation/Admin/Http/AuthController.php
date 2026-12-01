@@ -44,12 +44,12 @@ final class AuthController
         if ($ok && !AdminAccess::allowed($guard->user())) {
             $guard->logout();
             $ok = false;
-            $message = 'У этой учётной записи нет доступа в админку.';
+            $message = __('admin::ui.login.no_access');
         }
 
         if (!$ok) {
             return redirect($admin->url('login'))
-                ->with('admin_login_error', $message ?? 'Неверный логин или пароль.')
+                ->with('admin_login_error', $message ?? __('admin::ui.login.bad_credentials'))
                 ->with('admin_login_old', $login);
         }
 

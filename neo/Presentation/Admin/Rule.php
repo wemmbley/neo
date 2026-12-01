@@ -33,7 +33,7 @@ final class Rule
             }
 
             if ($query->count() > 0) {
-                $fail('Такое значение уже занято.');
+                $fail((string) __('admin::ui.validation.unique'));
             }
         };
     }
@@ -49,7 +49,7 @@ final class Rule
             $query = $model::query()->where($column ?? $model::metadata()->primaryColumn, '=', $value);
 
             if ($query->count() === 0) {
-                $fail('Выбранное значение не найдено.');
+                $fail((string) __('admin::ui.validation.exists'));
             }
         };
     }

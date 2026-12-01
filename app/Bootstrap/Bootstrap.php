@@ -65,6 +65,8 @@ class Bootstrap
         /** @var Config $config */
         $config = $kernel->make(Config::class);
 
+        $this->applyConfiguredTimezone((string) $config->get('app.timezone', 'UTC'));
+
         new AliasLoader()
             ->facades((array) $config->get('app.facades', []))
             ->register();
@@ -110,10 +112,21 @@ class Bootstrap
     {
 
         #
-        # Мы не доверяем хостингам и их php.ini
-        # Для наших таймзон мы должны точку отсчёта установить строго в UTC.
+        # Мы не доверяем хостингам и их php.ini: до загрузки .env точка отсчёта строго UTC.
+        # Реальный пояс приложения применяется после bootstrap() из APP_TIMEZONE.
         #
         date_default_timezone_set('UTC');
 
+    }
+
+    private function applyConfiguredTimezone(string $timezone): void
+    {
+        $timezone = trim($timezone) === '' ? 'UTC' : trim($timezone);
+
+        if (!in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true) && strtoupper($timezone) !== 'UTC') {
+            throw new \RuntimeException("APP_TIMEZONE=[{$timezone}] не является часовым поясом PHP (пример: UTC, Europe/Kyiv).");
+        }
+
+        date_default_timezone_set($timezone);
     }
 }

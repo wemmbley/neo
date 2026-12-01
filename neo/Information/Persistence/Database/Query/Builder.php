@@ -60,8 +60,26 @@ class Builder
         return $this;
     }
 
+    /** Оператор попадает в SQL как есть, поэтому только из белого списка (защита от инъекции через имя оператора). */
+    private function assertOperator(string $operator): string
+    {
+        $op = strtolower(trim($operator));
+
+        if (!in_array($op, self::OPERATORS, true)) {
+            throw new \InvalidArgumentException("Недопустимый оператор SQL [{$operator}].");
+        }
+
+        return $op;
+    }
+
     public function join(string $table, string $first, string $operator, string $second, string $type = 'inner'): static
     {
+        $operator = $this->assertOperator($operator);
+
+        if (!in_array(strtolower($type), ['inner', 'left', 'right', 'cross'], true)) {
+            throw new \InvalidArgumentException("Недопустимый тип join [{$type}].");
+        }
+
         $this->joins[] = compact('type', 'table', 'first', 'operator', 'second');
 
         return $this;
@@ -119,6 +137,7 @@ class Builder
 
     public function whereColumn(string $first, string $operator, string $second, string $boolean = 'and'): static
     {
+        $operator = $this->assertOperator($operator);
         $this->wheres[] = ['type' => 'column', 'first' => $first, 'operator' => $operator, 'second' => $second, 'boolean' => $boolean];
 
         return $this;
@@ -328,7 +347,51 @@ class Builder
         }
 
         $rows = array_is_list($values) ? $values : [$values];
-        [$sql, $bindings] = $this->grammar()->insert((string) $this->from, $rows);
+
+        # Колонки берутся из первой строки; расхождение раньше молча теряло данные остальных строк.
+        $keys = array_keys($rows[0]);
+        sort($keys);
+        foreach ($rows as $i => $row) {
+            $rowKeys = array_keys($row);
+            sort($rowKeys);
+
+            if ($rowKeys !== $keys) {
+                throw new \InvalidArgumentException("insert: строка #{$i} имеет другой набор колонок, чем первая.");
+            }
+        }
+
+        # Не упираемся в лимит параметров драйвера (sqlite: 32766, MySQL: 65535): большие вставки идут пачками.
+        $chunks = array_chunk($rows, max(1, intdiv(30000, max(1, count($keys)))));
+        $run = function () use ($chunks): bool {
+            $ok = true;
+
+            foreach ($chunks as $chunk) {
+                [$sql, $bindings] = $this->grammar()->insert((string) $this->from, $chunk);
+                $ok = $this->connection->statement($sql, $bindings) && $ok;
+            }
+
+            return $ok;
+        };
+
+        return count($chunks) > 1 ? $this->connection->transaction($run) : $run();
+    }
+
+    /**
+     * Вставка или обновление одним запросом (без гонки «проверить, потом вставить»).
+     *
+     * @param array<string, mixed>|list<array<string, mixed>> $values
+     * @param list<string> $uniqueBy колонки уникального ключа
+     * @param list<string>|null $update что обновлять при конфликте; null: все колонки вне ключа
+     */
+    public function upsert(array $values, array $uniqueBy, ?array $update = null): bool
+    {
+        if ($values === []) {
+            return true;
+        }
+
+        $rows = array_is_list($values) ? $values : [$values];
+        $update ??= array_values(array_diff(array_keys($rows[0]), $uniqueBy));
+        [$sql, $bindings] = $this->grammar()->upsert((string) $this->from, $rows, $uniqueBy, $update);
 
         return $this->connection->statement($sql, $bindings);
     }
@@ -344,6 +407,10 @@ class Builder
 
     public function update(array $values): int
     {
+        if ($values === []) {
+            return 0;
+        }
+
         [$sql, $bindings] = $this->grammar()->update($this, $values);
 
         return $this->connection->affectingStatement($sql, $bindings);
@@ -354,6 +421,11 @@ class Builder
         $w = $this->grammar()->wrap($column);
 
         return $this->update([$column => new Raw($w . ' + ' . ($amount + 0)), ...$extra]);
+    }
+
+    public function decrement(string $column, int|float $amount = 1, array $extra = []): int
+    {
+        return $this->increment($column, -$amount, $extra);
     }
 
     public function delete(): int

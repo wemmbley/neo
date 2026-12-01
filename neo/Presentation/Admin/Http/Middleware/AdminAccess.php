@@ -9,7 +9,8 @@ use Neo\Network\Http\Request;
 use Neo\Network\Http\Response;
 
 /**
- * Доступ в админку: вошедший пользователь с ролью администратора (auth.authorization.admin_role).
+ * Доступ в админку: вошедший пользователь с ролью администратора (auth.authorization.admin_role)
+ * или с правом входа (admin.access_permission, по умолчанию admin.access: его получает, например, роль devops).
  * Гостя браузера отправляет на страницу входа, JSON-клиент получает 401.
  */
 final class AdminAccess
@@ -25,7 +26,14 @@ final class AdminAccess
             (string) config('auth.authorization.super_admin_role', ''),
         ]);
 
-        return $roles !== [] && $user->hasRole(implode('|', $roles));
+        if ($roles !== [] && $user->hasRole(implode('|', $roles))) {
+            return true;
+        }
+
+        # Не администратор, но с правом входа (например, роль devops): config admin.access_permission.
+        $permission = (string) config('admin.access_permission', 'admin.access');
+
+        return $permission !== '' && method_exists($user, 'hasPermissionTo') && $user->hasPermissionTo($permission);
     }
 
     public function handle(Request $request, Closure $next): Response

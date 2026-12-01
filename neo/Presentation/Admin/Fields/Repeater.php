@@ -38,7 +38,7 @@ final class Repeater extends Field
 
                 if ($validator->fails()) {
                     $first = array_values($validator->errors())[0] ?? [];
-                    $fail('Строка ' . ($i + 1) . ': ' . (is_array($first) ? ($first[0] ?? 'ошибка') : $first));
+                    $fail((string) __('admin::ui.validation.row', ['n' => $i + 1, 'message' => is_array($first) ? ($first[0] ?? __('admin::ui.validation.error')) : $first]));
 
                     return;
                 }
@@ -51,7 +51,7 @@ final class Repeater extends Field
     {
         foreach ($fields as $field) {
             if (!$field instanceof Text && !$field instanceof Number && !$field instanceof Boolean && !$field instanceof Color) {
-                throw new InvalidArgumentException("Repeater «{$this->name}»: поле «{$field->name}» ({$field::class}) внутри повторителя не поддерживается.");
+                throw new InvalidArgumentException("Repeater «{$this->name}»: поле «{$field->name}» (" . $field::class . ") внутри повторителя не поддерживается.");
             }
         }
 

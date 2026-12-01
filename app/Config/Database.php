@@ -31,7 +31,7 @@ return [
             'journal_mode' => env('DB_JOURNAL_MODE', 'WAL'),   # читатели не мешают писателю, нет fsync на каждый запрос
             'synchronous' => env('DB_SYNCHRONOUS', 'NORMAL'), # безопасно вместе с WAL
             'transaction_mode' => 'DEFERRED',
-            'timezone' => '+00:00',
+            'timezone' => env('DB_TIMEZONE'), # null = пояс приложения (APP_TIMEZONE)
         ],
 
         'mysql' => [
@@ -49,7 +49,7 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
-            'timezone' => '+00:00',
+            'timezone' => env('DB_TIMEZONE'), # null = пояс приложения (APP_TIMEZONE)
 
             # true: параметры подставляет клиент (1 круг до сервера на запрос вместо 2-3). false: серверные prepared statements.
             'emulate_prepares' => env('DB_EMULATE_PREPARES', true),
@@ -58,6 +58,9 @@ return [
 
     'migrations' => [
         'table' => 'migrations',
+
+        # Сколько секунд ждать, если другой процесс уже выполняет миграции (migrate, rollback, fresh, purge).
+        'lock_timeout' => (int) env('DB_MIGRATION_LOCK_TIMEOUT', 60),
         'connection' => env('DB_MIGRATION_CONNECTION'),
         'paths' => [base_path('app/Database/Migrations')],
     ],

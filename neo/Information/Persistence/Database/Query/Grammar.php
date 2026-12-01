@@ -9,7 +9,7 @@ namespace Neo\Information\Persistence\Database\Query;
  */
 class Grammar
 {
-    public function __construct(private readonly string $quote = '"') {}
+    public function __construct(private readonly string $quote = '"', private readonly string $driver = 'sqlite') {}
 
     /** @return array{0: string, 1: array} SQL и биндинги */
     public function select(Builder $q): array
@@ -74,6 +74,33 @@ class Grammar
             . implode(', ', array_fill(0, count($rows), $place));
 
         return [$sql, $b];
+    }
+
+    /**
+     * INSERT ... ON CONFLICT / ON DUPLICATE KEY UPDATE: вставка или обновление одним атомарным запросом.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $uniqueBy колонки уникального ключа (нужны sqlite; MySQL берёт любой уникальный индекс)
+     * @param list<string> $update колонки, которые обновляются при конфликте
+     * @return array{0: string, 1: array}
+     */
+    public function upsert(string $table, array $rows, array $uniqueBy, array $update): array
+    {
+        [$sql, $b] = $this->insert($table, $rows);
+
+        if ($update === []) {
+            return [$this->driver === 'mysql' ? preg_replace('/^insert/', 'insert ignore', $sql) : $sql . ' on conflict do nothing', $b];
+        }
+
+        if ($this->driver === 'mysql') {
+            $sets = array_map(fn (string $c) => $this->wrap($c) . ' = values(' . $this->wrap($c) . ')', $update);
+
+            return [$sql . ' on duplicate key update ' . implode(', ', $sets), $b];
+        }
+
+        $sets = array_map(fn (string $c) => $this->wrap($c) . ' = excluded.' . $this->wrap($c), $update);
+
+        return [$sql . ' on conflict (' . implode(', ', array_map($this->wrap(...), $uniqueBy)) . ') do update set ' . implode(', ', $sets), $b];
     }
 
     public function update(Builder $q, array $values): array

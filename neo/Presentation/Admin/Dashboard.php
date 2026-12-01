@@ -17,23 +17,22 @@ namespace Neo\Presentation\Admin;
  */
 abstract class Dashboard
 {
-    public static string $title = 'Дашборд';
+    public static string $title = 'admin::ui.menu.dashboard';
 
     /** Дерево Node/Widget: собирается из make() внутри метода или возвращается из него. */
     abstract public function widgets(): mixed;
 
-    /**
-     * Фильтр периода в углу: ключ => подпись. Ключи: today, yesterday, Nd (7d, 30d ...).
-     *
-     * @return array<string, string>
-     */
-    public function ranges(): array
-    {
-        return ['today' => 'Сегодня', '7d' => '7 дней', '30d' => '30 дней'];
-    }
-
-    public function defaultRange(): string
-    {
-        return '7d';
-    }
+    # Выборка периода НЕ объявлена здесь намеренно: она принадлежит конкретному дашборду.
+    #
+    # Нет метода range() в вашем дашборде: переключателя нет, виджеты показывают свои данные по умолчанию (data()).
+    # Есть range(): над виджетами появляется переключатель, а виджеты могут переопределять данные под период
+    # (onSwitch7d(), switcher() в классе виджета, см. Widgets\Widget).
+    #
+    #     public function range(): array
+    #     {
+    #         return [Range::today(), Range::days(7)->default(), Range::months(6, 'Полгода'), Range::years(1), Range::all()];
+    #         // или коротко: ['today' => 'Сегодня', '7d' => '7 дней', '6m' => 'Полгода', 'all' => 'Всё время']
+    #     }
+    #
+    # Вёрстка переключателя: php cli admin:publish range-switch.
 }

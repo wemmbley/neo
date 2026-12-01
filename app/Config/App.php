@@ -48,6 +48,7 @@ return [
         \Neo\Security\SecurityServiceProvider::class,
         \Neo\Information\Persistence\ORM\ORMServiceProvider::class,
         \Neo\Information\Media\MediaServiceProvider::class,
+        \Neo\Information\Search\Providers\SearchServiceProvider::class,
         \Neo\Network\ResourceAPI\ResourceAPIServiceProvider::class,
         \Neo\Information\Faker\FakerServiceProvider::class,
         \Neo\Information\Datetime\DatetimeServiceProvider::class,

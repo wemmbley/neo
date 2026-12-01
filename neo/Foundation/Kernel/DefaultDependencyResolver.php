@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neo\Foundation\Kernel;
 
 use Closure;
+use Neo\Information\Memory\Ram\Ram;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
@@ -153,14 +154,78 @@ class DefaultDependencyResolver implements DependencyResolverContract
             );
         }
 
+        # CACHE_ENABLED + memory/redis: план класса берётся из ОЗУ-кэша, общего для всех процессов
+        # (один GET на процесс). Файлы класса сверяются по подписи, поэтому правка кода видна сразу.
+        $ram = Ram::map('kernel.plans');
+        $cached = $ram?->get($class);
+
+        if (is_array($cached) && self::fresh($cached['stamps'] ?? null)) {
+            return self::$classPlans[$class] = $cached['plan'];
+        }
+
         $reflection = new ReflectionClass($class);
         $constructor = $reflection->getConstructor();
 
-        return self::$classPlans[$class] = [
+        $plan = self::$classPlans[$class] = [
             'instantiable' => $reflection->isInstantiable(),
             'constructor' => $constructor !== null,
             'params' => $constructor !== null ? self::plan($constructor->getParameters()) : [],
         ];
+
+        if ($ram !== null && !self::hasDynamic($plan['params'])) {
+            $files = array_values(array_unique(array_filter([$constructor?->getFileName(), $reflection->getFileName()])));
+            $stamps = [];
+
+            foreach ($files as $file) {
+                $stat = @stat($file);
+
+                if ($stat === false) {
+                    return $plan;
+                }
+
+                $stamps[$file] = $stat['mtime'] . ':' . $stat['size'];
+            }
+
+            $ram->set($class, ['plan' => $plan, 'stamps' => $stamps]);
+        }
+
+        return $plan;
+    }
+
+    /**
+     * @param mixed $stamps файл => «время изменения:размер»
+     */
+    private static function fresh(mixed $stamps): bool
+    {
+        if (!is_array($stamps) || $stamps === []) {
+            return false;
+        }
+
+        foreach ($stamps as $file => $signature) {
+            $stat = @stat((string) $file);
+
+            if ($stat === false || $stat['mtime'] . ':' . $stat['size'] !== $signature) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Параметры с объектным значением по умолчанию держат ReflectionParameter: в кэш они не сериализуются.
+     *
+     * @param list<array<string, mixed>> $params
+     */
+    private static function hasDynamic(array $params): bool
+    {
+        foreach ($params as $param) {
+            if ($param['dynamic'] !== null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

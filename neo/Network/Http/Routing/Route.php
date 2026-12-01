@@ -6,6 +6,7 @@ namespace Neo\Network\Http\Routing;
 
 use Closure;
 use InvalidArgumentException;
+use Neo\Information\Memory\Ram\Ram;
 use Neo\Information\Structures\Arr;
 
 /**
@@ -389,6 +390,19 @@ class Route
             return $this->compiled;
         }
 
+        # CACHE_ENABLED + memory/redis: скомпилированный путь общий для всех процессов (одним GET на процесс).
+        $ram = Ram::map('route.compiled');
+        $ramKey = null;
+
+        if ($ram !== null) {
+            $ramKey = sha1($this->uri . "\0" . (string) $this->getDomain() . "\0" . (int) $this->isFallback . "\0" . serialize($this->wheres));
+            $hit = $ram->get($ramKey);
+
+            if (is_array($hit) && isset($hit['regex'], $hit['names'])) {
+                return $this->compiled = $hit;
+            }
+        }
+
         $names = [];
         $fields = [];
         $regex = $this->isFallback ? '.*' : $this->compilePattern($this->uri, '[^/]+', $names, $fields, true);
@@ -401,12 +415,18 @@ class Route
             $names = [...$domainNames, ...$names];
         }
 
-        return $this->compiled = [
+        $this->compiled = [
             'regex' => '#^' . $regex . '$#sDu',
             'names' => $names,
             'fields' => $fields,
             'domain' => $domain,
         ];
+
+        if ($ram !== null && $ramKey !== null) {
+            $ram->set($ramKey, $this->compiled);
+        }
+
+        return $this->compiled;
     }
 
     /**

@@ -8,11 +8,13 @@ use Closure;
 use DateInterval;
 use DateTimeInterface;
 use Neo\Information\Cache\Contracts\CacheStoreContract;
+use Neo\Information\Cache\Contracts\RamStoreContract;
 use Neo\Information\Cache\Exceptions\CacheNotConfiguredException;
 use Neo\Information\Cache\Stores\ArrayStore;
 use Neo\Information\Cache\Stores\FileStore;
 use Neo\Information\Cache\Transfers\CacheTransfer;
 use Neo\Information\Persistence\Storage\Contracts\StorageManagerContract;
+use Throwable;
 
 /**
  * Создаёт и кеширует хранилища. Сам реализует CacheStoreContract и
@@ -50,6 +52,47 @@ class CacheManager implements CacheStoreContract
     public function getDefaultStore(): string
     {
         return $this->config->default;
+    }
+
+    /**
+     * Включён ли кэш Neo (CACHE_ENABLED).
+     */
+    public function enabled(): bool
+    {
+        return $this->config->enabled;
+    }
+
+    /**
+     * Стор по умолчанию, если кэш включён и стор лежит в ОЗУ (memory, redis). Иначе null.
+     * Именно его используют View, Route и Kernel для своего внутреннего кэша.
+     */
+    public function ramStore(): ?CacheStoreContract
+    {
+        if (!$this->config->enabled) {
+            return null;
+        }
+
+        try {
+            $store = $this->store();
+        } catch (Throwable) {
+            return null;
+        }
+
+        return $store instanceof RamStoreContract ? $store : null;
+    }
+
+    /**
+     * Секция конфига Cache (memory, redis) для драйверов, которые подключаются снаружи.
+     *
+     * @return array<string, mixed>
+     */
+    public function section(string $name): array
+    {
+        return match ($name) {
+            'memory' => $this->config->memory,
+            'redis' => $this->config->redis,
+            default => [],
+        };
     }
 
     public function store(?string $name = null): CacheStoreContract

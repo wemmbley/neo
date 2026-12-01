@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Neo\Presentation\View;
 
 use Neo\Information\Cache\Cache;
+use Neo\Information\Cache\Contracts\CacheStoreContract;
+use Neo\Information\Cache\Contracts\PrefixFlushableContract;
+use Neo\Information\Memory\Ram\Ram;
 use Neo\Presentation\View\Directives\BasicDirective;
 use Neo\Presentation\View\Exceptions\ViewException;
 use Neo\Presentation\View\Transfers\ConfigTransfer;
@@ -67,6 +70,18 @@ class Renderer
      */
     private static array $compiledInMemory = [];
 
+    /**
+     * Скомпилированный PHP-код шаблонов из ОЗУ-кэша (CACHE_ENABLED + memory/redis): sha1(источника) => код.
+     * Выполняется через eval: файла на диске нет, а демон отдаёт код всем процессам сразу.
+     *
+     * @var array<string, string>
+     */
+    private static array $ramCode = [];
+
+    private const string RAM_SCHEME = 'neo-view-ram://';
+
+    private const string RAM_PREFIX = 'view.compiled.';
+
     /** @var list<string> стек путей выполняемых шаблонов (для @once «по месту»). */
     private array $sources = [];
 
@@ -128,6 +143,15 @@ class Renderer
      */
     public function flush(): void
     {
+        self::$ramCode = [];
+        self::$compiledInMemory = [];
+
+        $ram = Ram::store();
+
+        if ($ram instanceof PrefixFlushableContract) {
+            $ram->flushPrefix(self::RAM_PREFIX);
+        }
+
         $root = rtrim($this->config->cache->path, '/\\');
         foreach (glob("{$root}/compiled/*") ?: [] as $file) {
             if (is_file($file)) {
@@ -440,6 +464,12 @@ class Renderer
     {
         extract($__data, EXTR_SKIP);
 
+        if (str_starts_with($__path, self::RAM_SCHEME)) {
+            eval('?>' . self::$ramCode[substr($__path, strlen(self::RAM_SCHEME))]);
+
+            return;
+        }
+
         include $__path;
     }
 
@@ -515,6 +545,12 @@ class Renderer
             return [$path, false];
         }
 
+        $ram = Ram::store();
+
+        if ($ram !== null) {
+            return [$this->compileInRam($source, $ram), false];
+        }
+
         $path = $this->cacheDir('compiled') . '/' . sha1($source) . '.php';
 
         $fresh = is_file($path)
@@ -528,6 +564,44 @@ class Renderer
         self::$compiledInMemory[$source] = ['', $path];
 
         return [$path, false];
+    }
+
+    /**
+     * Скомпилированный шаблон в ОЗУ-кэше (CACHE_ENABLED=true, стор memory или redis).
+     * Подпись «время изменения:размер» проверяется одним stat, поэтому правка шаблона видна сразу.
+     * Возвращает виртуальный путь, который понимает run().
+     */
+    private function compileInRam(string $source, CacheStoreContract $ram): string
+    {
+        $cache = $this->config->cache;
+        $stat = @stat($source);
+        $signature = $stat === false ? '0' : $stat['mtime'] . ':' . $stat['size'];
+        $known = self::$compiledInMemory[$source] ?? null;
+
+        if ($known !== null && $known[0] === $signature && str_starts_with($known[1], self::RAM_SCHEME)) {
+            return $known[1];
+        }
+
+        $id = sha1($source);
+        $key = self::RAM_PREFIX . $id;
+        $entry = $ram->get($key);
+
+        if (
+            is_array($entry)
+            && ($entry['signature'] ?? null) === $signature
+            && is_string($entry['code'] ?? null)
+            && ($cache->lifetime === 0 || time() - (int) ($entry['at'] ?? 0) < $cache->lifetime)
+        ) {
+            $code = $entry['code'];
+        } else {
+            $code = $this->compiler->compile($this->read($source));
+            $ram->put($key, ['signature' => $signature, 'at' => time(), 'code' => $code], $cache->lifetime > 0 ? $cache->lifetime : null);
+        }
+
+        self::$ramCode[$id] = $code;
+        self::$compiledInMemory[$source] = [$signature, self::RAM_SCHEME . $id];
+
+        return self::RAM_SCHEME . $id;
     }
 
     private function read(string $file): string

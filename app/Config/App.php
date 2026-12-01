@@ -41,6 +41,7 @@ return [
         \Neo\Network\UDP\UdpServiceProvider::class,
         \Neo\Network\Http\Client\HttpClientServiceProvider::class,
         \Neo\Information\Cache\Providers\CacheServiceProvider::class,
+        \Neo\Information\Memory\MemoryServiceProvider::class,
         \Neo\Information\Logger\Providers\LoggerServiceProvider::class,
         \Neo\Information\Validator\ValidatorServiceProvider::class,
         \Neo\Information\Persistence\Database\DatabaseServiceProvider::class,

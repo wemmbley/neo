@@ -15,6 +15,18 @@ class CacheTransfer extends Transfer
 
     public array $stores;
 
+    /**
+     * Общий выключатель кэша Neo (CACHE_ENABLED). Вместе со стором memory/redis по умолчанию
+     * переносит в ОЗУ кэш View, Route и Kernel.
+     */
+    public bool $enabled = false;
+
+    /** Настройки демона Memory: движок, транспорты, снимки, очистка. */
+    public array $memory = [];
+
+    /** Настройки подключения к Redis. */
+    public array $redis = [];
+
     public function validateDefault(Rule $default): Rule
     {
         return $default

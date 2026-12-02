@@ -55,7 +55,7 @@ return [
         \Neo\Information\Datetime\DatetimeServiceProvider::class,
         \Neo\Presentation\View\ViewServiceProvider::class,
         \Neo\Security\AuthServiceProvider::class,
-        \Neo\Presentation\Admin\AdminServiceProvider::class,
+        \Modules\Admin\AdminServiceProvider::class,
         \Neo\Network\UDP\Server\Monitor\MonitorServiceProvider::class,
 //        \Neo\Diagnostic\Benchmark\BenchmarkServiceProvider::class,
         \App\Providers\AppServiceProvider::class,

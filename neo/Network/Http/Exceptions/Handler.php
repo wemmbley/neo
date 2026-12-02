@@ -9,6 +9,8 @@ use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Information\Logger\Managers\LogManager;
 use Neo\Information\Persistence\ORM\Exceptions\ModelNotFoundException;
 use Neo\Information\Validator\ValidationException;
+use Neo\Diagnostic\Exception\ExceptionTrace;
+use Neo\Presentation\View\View;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
 use Neo\Network\Http\JsonResponse;
 use Neo\Network\Http\RedirectResponse;
@@ -178,7 +180,7 @@ class Handler implements ExceptionHandlerContract
                 'line' => $e->getLine(),
                 'trace' => array_map(
                     static fn (array $frame): string => ($frame['file'] ?? '[internal]') . ':' . ($frame['line'] ?? '?'),
-                    array_slice($e->getTrace(), 0, 20),
+                    $e->getTrace(),
                 ),
             ];
         }
@@ -190,21 +192,32 @@ class Handler implements ExceptionHandlerContract
     protected function renderHtml(Throwable $e, int $status, array $headers): Response
     {
         $title = $status . ' ' . (Response::PHRASES[$status] ?? 'Error');
-        $message = Escaper::html($this->message($e, $status));
+        $message = $this->message($e, $status);
 
-        $details = '';
         if ($this->debug()) {
-            $details = '<h2>' . Escaper::html($e::class) . '</h2><p>' . Escaper::html($e->getFile() . ':' . $e->getLine())
-                . '</p><pre style="overflow:auto;background:#f4f4f5;padding:12px;border-radius:8px">'
-                . Escaper::html($e->getTraceAsString()) . '</pre>';
+            try {
+                $html = View::render('diagnostic::ExceptionPage', [
+                    'exception' => ExceptionTrace::from($e),
+                ]);
+
+                return new Response($html, $status, ['Content-Type' => 'text/html; charset=UTF-8', ...$headers]);
+            } catch (Throwable $renderingError) {
+                # Ошибка диагностического интерфейса не должна скрывать исходное исключение.
+                $details = '<p>Diagnostic renderer failed: '
+                    . Escaper::html($renderingError->getMessage()) . '</p>';
+            }
+        } else {
+            $details = '';
         }
 
-        $html = '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+        $html = '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             . '<title>' . Escaper::html($title) . '</title></head>'
-            . '<body style="font-family:system-ui,sans-serif;max-width:720px;margin:12vh auto;padding:0 16px;color:#18181b">'
-            . '<h1>' . Escaper::html($title) . '</h1>' . ($message !== '' ? '<p>' . $message . '</p>' : '') . $details . '</body></html>';
+            . '<body style="font-family:system-ui,sans-serif;max-width:760px;margin:12vh auto;padding:0 20px;color:#202331">'
+            . '<p style="color:#d94b62;font-size:12px;font-weight:700;letter-spacing:.12em">NEO / DIAGNOSTIC</p>'
+            . '<h1>' . Escaper::html($title) . '</h1>'
+            . '<p>' . Escaper::html($message) . '</p>' . $details . '</body></html>';
 
-        return new Response($html, $status, $headers);
+        return new Response($html, $status, ['Content-Type' => 'text/html; charset=UTF-8', ...$headers]);
     }
 
     protected function message(Throwable $e, int $status): string

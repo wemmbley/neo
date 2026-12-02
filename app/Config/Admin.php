@@ -11,8 +11,8 @@ return [
     'title' => env('ADMIN_TITLE', 'Neo Admin'),
 
     #
-    # UI-директория приложения: свои поля (Fields), шаблоны виджетов (Widgets) и замена частей каркаса (Partials).
-    # Одноимённый файл в Fields заменяет базовое поле (UI/Fields/Text.blade.php вместо admin::fields.text).
+    # UI-директория приложения: свои поля (Fields), виджеты (Widgets) и замена любых шаблонов каркаса: Menu/Menu, Menu/Toolbar, Partials/*, Pages/*, Layout.
+    # Одноимённый файл в Fields заменяет базовое поле (UI/Fields/Text.blade.php вместо admin::Fields.Text).
     #
     # Право входа в админку для не-администраторов (роль devops и т.п.). Администраторы входят по роли. Пусто — отключить.
     #
@@ -39,7 +39,7 @@ return [
     #
     # Верхняя панель. «site» — ссылка на сайт рядом с логотипом (false — скрыть).
     # «links» (слева, после «На сайт») и «right» (справа, перед email): ['label', 'url', 'icon', 'target'].
-    # Вёрстку целиком можно заменить файлом app/Admin/UI/Partials/toolbar.blade.php.
+    # Вёрстку целиком можно заменить файлом {ui}/Menu/Toolbar.blade.php.
     #
     'toolbar' => [
         'site' => ['label' => 'admin::ui.toolbar.site', 'url' => '/', 'icon' => 'fa-solid fa-arrow-up-right-from-square', 'target' => '_blank'],
@@ -48,16 +48,32 @@ return [
     ],
 
     #
-    # Боковое меню. badge_class — классы цвета бейджа по умолчанию (переопределяются в ресурсе: public static ?string $badgeClass).
+    # Языки интерфейса (флажок в шапке): код => название и флаг (ua, en, ru). Папки переводов: Lang/Ua, En, Ru.
+    #
+    'locales' => [
+        'ua' => ['label' => 'Українська', 'flag' => 'ua'],
+        'en' => ['label' => 'English', 'flag' => 'en'],
+        'ru' => ['label' => 'Русский', 'flag' => 'ru'],
+    ],
+
+    #
+    # Уведомления (колокольчик в шапке). provider — класс с методом items(Admin $admin): array
+    # (элементы: id, title, text, time, url). null — список всегда пуст.
+    #
+    'notifications' => [
+        'provider' => null,
+    ],
+
+    #
+    # Боковое меню. Структуру (отсеки, списки, пункты, иконки, названия) описывает класс «class» —
+    # наследник Modules\\Admin\\AdminMenu (см. README). auto — показывать ресурсы, которых нет в описании.
+    # badge_class — цвет бейджа по умолчанию, dot — синий маячок у закрытого списка, где у пунктов есть бейджи
+    # (на списке: ->badgeNotificate(false) отключает).
     #
     'menu' => [
-        # Порядок отсеков: названия $section в нужной последовательности (остальные идут после). Также Resource::$sectionOrder / $groupOrder.
-        'sections' => [],
-
+        'class' => 'App\\Admin\\AdminMenu',
+        'auto' => true,
         'badge_class' => 'bg-[#2d7ff9]/10 text-[#2d7ff9]',
-
-        # Маячок у закрытой группы, где у пунктов есть бейдж. enabled=false отключает совсем, class — цвет, hide_open — прятать на открытой группе.
-        # На уровне ресурса: public static ?bool $badgeDot, public static ?string $badgeDotClass.
         'dot' => ['enabled' => true, 'class' => 'bg-[#2d7ff9]', 'hide_open' => true],
     ],
 
@@ -68,7 +84,7 @@ return [
     'namespace' => 'App\\Admin\\Resources\\',
 
     #
-    # Класс дашборда (наследник Neo\Presentation\Admin\Dashboard) или null — без дашборда.
+    # Класс дашборда (наследник Modules\Admin\Dashboard) или null — без дашборда.
     #
     'dashboard' => 'App\\Admin\\Dashboards\\Dashboard',
 

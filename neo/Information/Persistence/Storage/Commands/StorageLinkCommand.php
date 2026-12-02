@@ -14,11 +14,7 @@ class StorageLinkCommand extends Command
 
     public function handle(): int
     {
-        if (config('app.os') === 'win') {
-            $this->error('На Windows линковка недоступна.');
-
-            return 0;
-        }
+        $windows = DIRECTORY_SEPARATOR === '\\' || config('app.os') === 'win';
 
         $links = config('storage.links', []);
 
@@ -37,16 +33,16 @@ class StorageLinkCommand extends Command
                 continue;
             }
 
-            if (is_link($to)) {
-                $currentTarget = readlink($to);
+            if (is_link($to) || ($windows && is_dir($to) && $this->isJunction($to))) {
+                $currentTarget = (string) readlink($to);
 
-                if ($currentTarget === $from) {
+                if ($this->samePath($currentTarget, $from)) {
                     $this->info("Симлинк уже существует и актуален: [{$to}] -> [{$from}]");
                     continue;
                 }
 
                 // Если симлинк ведёт не туда — пересоздаём
-                if (!@unlink($to)) {
+                if (!$this->removeLink($to, $windows)) {
                     $this->error("Не удалось удалить старый симлинк: [{$to}]");
                     $hasError = true;
                     continue;
@@ -64,7 +60,7 @@ class StorageLinkCommand extends Command
                 continue;
             }
 
-            if (@symlink($from, $to)) {
+            if ($this->link($from, $to, $windows)) {
                 $this->info("Создан симлинк: [{$to}] -> [{$from}]");
             } else {
                 $this->error("Не удалось создать симлинк: [{$to}] -> [{$from}]");
@@ -73,5 +69,44 @@ class StorageLinkCommand extends Command
         }
 
         return $hasError ? 1 : 0;
+    }
+
+    /** Симлинк; на Windows — junction (`mklink /J`): работает для папок без прав администратора. */
+    private function link(string $from, string $to, bool $windows): bool
+    {
+        if (!$windows) {
+            return @symlink($from, $to);
+        }
+
+        if (!is_dir($from)) {
+            return @symlink($from, $to);
+        }
+
+        $out = [];
+        $code = 1;
+        @exec('cmd /c mklink /J ' . escapeshellarg(str_replace('/', '\\', $to)) . ' ' . escapeshellarg(str_replace('/', '\\', $from)) . ' 2>&1', $out, $code);
+
+        return $code === 0 && is_dir($to);
+    }
+
+    private function removeLink(string $to, bool $windows): bool
+    {
+        # Junction на Windows удаляется как пустая папка (rmdir не трогает содержимое цели).
+        return $windows && is_dir($to) ? @rmdir($to) : @unlink($to);
+    }
+
+    private function isJunction(string $path): bool
+    {
+        $target = @readlink($path);
+
+        return $target !== false && $target !== '';
+    }
+
+    private function samePath(string $a, string $b): bool
+    {
+        # readlink() на Windows может вернуть путь с префиксом «\\?\»: приводим оба пути к одному виду.
+        $norm = static fn (string $p): string => rtrim(preg_replace('~^//\?/~', '', str_replace('\\', '/', $p)) ?? $p, '/');
+
+        return strcasecmp($norm($a), $norm($b)) === 0;
     }
 }

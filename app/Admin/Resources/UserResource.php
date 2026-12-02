@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace App\Admin\Resources;
 
 use App\Database\Models\User;
-use Neo\Presentation\Admin\Fields\Boolean;
-use Neo\Presentation\Admin\Fields\DateTime;
-use Neo\Presentation\Admin\Fields\ID;
-use Neo\Presentation\Admin\Fields\Panel;
-use Neo\Presentation\Admin\Fields\Password;
-use Neo\Presentation\Admin\Fields\Select;
-use Neo\Presentation\Admin\Fields\Text;
-use Neo\Presentation\Admin\Resource;
-use Neo\Presentation\Admin\ResourceRequest;
-use Neo\Presentation\Admin\Rule;
+use Modules\Admin\Fields\Boolean;
+use Modules\Admin\Fields\DateTime;
+use Modules\Admin\Fields\ID;
+use Modules\Admin\Fields\Panel;
+use Modules\Admin\Fields\Password;
+use Modules\Admin\Fields\Select;
+use Modules\Admin\Fields\Text;
+use Modules\Admin\Resource;
+use Modules\Admin\ResourceRequest;
+use Modules\Admin\Rule;
 use Neo\Security\Authorization\Permission\Permission;
 use Neo\Security\Authorization\Role\Role;
 
@@ -22,18 +22,7 @@ use Neo\Security\Authorization\Role\Role;
 class UserResource extends Resource
 {
     public static ?string $model = User::class;
-    public static ?string $label = 'admin.users.label';
-    public static ?string $pluralLabel = 'admin.users.plural';
-    public static string $icon = 'fa-solid fa-users';
-    public static ?string $group = 'admin.groups.protection';
 
-    /** В группе «Защита» маячок о бейджах не нужен. */
-    public static ?bool $badgeDot = false;
-
-    public function badge(): int
-    {
-        return User::query()->count();
-    }
 
     public function fields(ResourceRequest $request): array
     {
@@ -63,7 +52,7 @@ class UserResource extends Resource
      * Роли и точечные права пользователя. Видны и сохраняются только тем, у кого есть право user.permissions
      * (иначе любой с user.update выдал бы себе что угодно). Права из карточки добавляются к правам ролей.
      *
-     * @return list<\Neo\Presentation\Admin\Fields\Field>
+     * @return list<\Modules\Admin\Fields\Field>
      */
     private function access(ResourceRequest $request): array
     {

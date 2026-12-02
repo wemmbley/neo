@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Neo\Information\Media\MediaManager;
 use Neo\Information\Persistence\Storage\Domain\UploadedFile;
 use Neo\Network\Http\Request;
-use Neo\Presentation\Admin\Fields\File;
-use Neo\Presentation\Admin\Fields\Image;
+use Modules\Admin\Fields\File;
+use Modules\Admin\Fields\Image;
 
 require_once __DIR__ . '/TestHelpers.php';
 

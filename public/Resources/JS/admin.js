@@ -156,7 +156,15 @@
 
 		Object.keys(S.files).forEach((name) => {
 			const c = S.files[name];
-			createDropzone({ tag: c.tag, mode: 'form', multiple: !!c.multiple, maxFiles: c.maxFiles || 1, accept: c.accept || undefined }); // фабрика, не плагин
+			// Редактор (обрезка, поворот, фильтры) настраивается в ресурсе: Image::make()->cropper(16 / 9)->filters()->output('image/webp').
+			// Без загруженной библиотеки wex-image-editor картинка просто загружается как есть.
+			const ed = Object.assign({}, c.editor || { enabled: false });
+			ed.enabled = ed.enabled && !!g.ImageEditor;
+			ed.texts = Object.assign({}, (S.lang || {}).dzEditor, ed.texts);
+			createDropzone({
+				tag: c.tag, mode: 'form', multiple: !!c.multiple, maxFiles: c.maxFiles || 1, accept: c.accept || undefined,
+				editor: ed, texts: Object.assign({}, (S.lang || {}).dzFiles),
+			}); // фабрика, не плагин
 		});
 
 		if ((opts.docFields || []).length) {
@@ -173,7 +181,8 @@
 
 		app = app
 			.method('tab', (state, set, i) => { state.ui[set] = i; })
-			.method('addRow', (state, name) => { state.form[name].push(clone(state.blanks[name])); })
+			// Ключ строки _k стабилен: по нему строка не пересоздаётся при перестановке, а её файл находит свой input.
+			.method('addRow', (state, name) => { const row = clone(state.blanks[name]); row._k = 'n' + Math.random().toString(36).slice(2, 8); state.form[name].push(row); })
 			.method('removeRow', (state, name, i) => { state.form[name].splice(i, 1); })
 			// Документ редактора хранится объектом: перед отправкой кладём его JSON в скрытое поле.
 			.method('submitForm', (state) => function (e) {
@@ -185,6 +194,12 @@
 
 		plugins.forEach((p) => { app = app.plugin(p); });
 		app.mount();
+
+		// Форма вернулась с ошибками: нужная вкладка уже открыта сервером, остаётся показать первое проблемное поле.
+		setTimeout(() => {
+			const bad = document.querySelector('.admin-invalid, p.text-red-600');
+			if (bad && bad.scrollIntoView) bad.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		}, 150);
 	}
 
 	/* ------------------------------------------------------------------ просмотр */

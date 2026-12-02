@@ -6,9 +6,9 @@ namespace App\Admin\Dashboards;
 
 use App\Admin\Widgets\NewUsersWidget;
 use App\Admin\Widgets\TotalUsersWidget;
-use Neo\Presentation\Admin\Dashboard as BaseDashboard;
-use Neo\Presentation\Admin\Range;
-use Neo\Presentation\Admin\Widgets\Node;
+use Modules\Admin\Dashboard as BaseDashboard;
+use Modules\Admin\Range;
+use Modules\Admin\Widgets\Node;
 
 /**
  * Главная страница админки. Выборка периода в углу задаётся методом range() этого дашборда: удалите метод,

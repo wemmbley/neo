@@ -59,6 +59,7 @@ class Showcase extends Model implements HasMedia
     public ?string $categories = null;
     public ?string $tags = null;
     public ?string $features = null;
+    public ?string $photos = null;
 
     #[Hidden]
     public ?string $secret = null;

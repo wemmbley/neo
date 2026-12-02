@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Admin\Resources;
 
-use Neo\Presentation\Admin\Fields\ID;
-use Neo\Presentation\Admin\Fields\Select;
-use Neo\Presentation\Admin\Fields\Text;
-use Neo\Presentation\Admin\Resource;
-use Neo\Presentation\Admin\ResourceRequest;
+use Modules\Admin\Fields\ID;
+use Modules\Admin\Fields\Select;
+use Modules\Admin\Fields\Text;
+use Modules\Admin\Resource;
+use Modules\Admin\ResourceRequest;
 use Neo\Security\Authorization\Permission\Permission;
 use Neo\Security\Authorization\Role\Role;
 
@@ -17,23 +17,12 @@ class RoleResource extends Resource
 {
     public static ?string $model = Role::class;
 
-    public static ?string $label = 'admin.roles.label';
-    public static ?string $pluralLabel = 'admin.roles.plural';
 
-    public static string $icon = 'fa-solid fa-shield-halved';
-    public static ?string $group = 'admin.groups.protection';
 
     public static int $order = 20;
 
     public static bool $softDeletes = false;
 
-    /** В группе «Защита» маячок о бейджах не нужен. */
-    public static ?bool $badgeDot = false;
-
-    public function badge(): int
-    {
-        return Role::query()->count();
-    }
 
     public function fields(ResourceRequest $request): array
     {

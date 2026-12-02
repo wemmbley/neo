@@ -31,6 +31,7 @@ return new class extends Migration
             $table->json('categories')->nullable();        // Select::multiple()
             $table->json('tags')->nullable();              // Select::tags()
             $table->json('features')->nullable();          // Repeater
+            $table->json('photos')->nullable();            // Repeater с картинками (галерея строк)
             $table->string('secret')->nullable();          // Password (хэш)
             $table->string('legacy_image')->nullable();    // Image без Media: путь в колонке
             $table->string('legacy_file')->nullable();     // File без Media: путь в колонке

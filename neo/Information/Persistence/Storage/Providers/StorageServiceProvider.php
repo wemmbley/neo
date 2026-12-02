@@ -22,5 +22,10 @@ class StorageServiceProvider extends ServiceProvider
         $this->commands([
             StorageLinkCommand::class,
         ]);
+
+        # Запасной маршрут GET /storage/{путь}: файлы публичного диска отдаются и без симлинка (Windows, хостинг без ln).
+        if (config('storage.route.enabled', false)) {
+            $this->loadRoutes(__DIR__ . '/../routes.php');
+        }
     }
 }

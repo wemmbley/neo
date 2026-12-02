@@ -11,7 +11,7 @@ return [
     # Пространство имён для разделения папок.
     #
     'namespaces' => [
-        // 'namespace' => __DIR__ . '/folder/views',
+        'diagnostic' => base_path('neo/Diagnostic/Exception/Views'),
     ],
 
     #

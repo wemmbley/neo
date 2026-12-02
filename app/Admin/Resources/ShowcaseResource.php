@@ -6,24 +6,24 @@ namespace App\Admin\Resources;
 
 use App\Database\Models\Showcase;
 use App\Database\Models\User;
-use Neo\Presentation\Admin\Fields\Boolean;
-use Neo\Presentation\Admin\Fields\Color;
-use Neo\Presentation\Admin\Fields\Date;
-use Neo\Presentation\Admin\Fields\DateTime;
-use Neo\Presentation\Admin\Fields\File;
-use Neo\Presentation\Admin\Fields\ID;
-use Neo\Presentation\Admin\Fields\Image;
-use Neo\Presentation\Admin\Fields\Number;
-use Neo\Presentation\Admin\Fields\Panel;
-use Neo\Presentation\Admin\Fields\Password;
-use Neo\Presentation\Admin\Fields\Repeater;
-use Neo\Presentation\Admin\Fields\Select;
-use Neo\Presentation\Admin\Fields\Tab;
-use Neo\Presentation\Admin\Fields\Text;
-use Neo\Presentation\Admin\Fields\Textarea;
-use Neo\Presentation\Admin\Fields\Wysiwyg;
-use Neo\Presentation\Admin\Resource;
-use Neo\Presentation\Admin\ResourceRequest;
+use Modules\Admin\Fields\Boolean;
+use Modules\Admin\Fields\Color;
+use Modules\Admin\Fields\Date;
+use Modules\Admin\Fields\DateTime;
+use Modules\Admin\Fields\File;
+use Modules\Admin\Fields\ID;
+use Modules\Admin\Fields\Image;
+use Modules\Admin\Fields\Number;
+use Modules\Admin\Fields\Panel;
+use Modules\Admin\Fields\Password;
+use Modules\Admin\Fields\Repeater;
+use Modules\Admin\Fields\Select;
+use Modules\Admin\Fields\Tab;
+use Modules\Admin\Fields\Text;
+use Modules\Admin\Fields\Textarea;
+use Modules\Admin\Fields\Wysiwyg;
+use Modules\Admin\Resource;
+use Modules\Admin\ResourceRequest;
 
 /**
  * Витрина полей админки: все типы полей в одной форме. Вкладки, панели, валидация, Select (список, поиск по связи,
@@ -33,15 +33,6 @@ use Neo\Presentation\Admin\ResourceRequest;
 class ShowcaseResource extends Resource
 {
     public static ?string $model = Showcase::class;
-    public static ?string $label = 'Витрина';
-    public static ?string $pluralLabel = 'Витрина полей';
-    public static string $icon = 'fa-solid fa-flask';
-    public static ?string $group = 'Демо';
-
-    public function badge(): int
-    {
-        return Showcase::query()->count();
-    }
 
     public function fields(ResourceRequest $request): array
     {
@@ -104,7 +95,14 @@ class ShowcaseResource extends Resource
 
             Tab::make('Файлы (Media)', [
                 Image::make('Галерея', 'gallery')->media('gallery', 'thumb')->multiple(12)->maxKb(4096)->hideFromIndex()
-                    ->help('До 12 картинок за раз. Отметьте «удалить» у лишних и сохраните.'),
+                    ->cropper(16 / 9)->output('image/webp', 0.9, 1920)
+                    ->help('До 12 картинок. Перетаскивайте карточки, чтобы поменять порядок; карандаш открывает редактор (обрезка, поворот, фильтры, alt).'),
+
+                # Галерея как повторитель: у каждой строки одна картинка (Dropzone) и подпись; строки переставляются за ручку.
+                Repeater::make('Фотографии (повторитель)', 'photos')->fields([
+                    Image::make('Фото', 'image')->rules('required')->cropper(4 / 3, aspects: [4 / 3, 1, 16 / 9, 0])->filters(),
+                    Text::make('Подпись', 'caption'),
+                ])->hideFromIndex()->help('Строки меняются местами за ручку слева. Картинка обязательна.'),
 
                 File::make('Вложения', 'attachments')->media('attachments')->multiple(5)->maxKb(8192)->hideFromIndex()
                     ->help('PDF, ZIP или текст.'),

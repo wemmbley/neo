@@ -1,0 +1,252 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Modules\Admin;
+
+use Modules\Admin\Menu\MenuItem;
+use Modules\Admin\Menu\MenuList;
+use Modules\Admin\Menu\MenuNode;
+use Modules\Admin\Menu\MenuSection;
+
+/**
+ * Всё про боковое меню в одном файле.
+ *
+ * Структуру задаёт приложение: класс из `admin.menu.class` (по умолчанию App\Admin\AdminMenu) наследует
+ * этот и возвращает отсеки из sections(). Если такого класса нет, ресурсы просто идут списком под дашбордом.
+ *
+ *     class AdminMenu extends \Modules\Admin\AdminMenu
+ *     {
+ *         public function sections(): array
+ *         {
+ *             return [MenuSection::make('Безопасность', fn () => [MenuItem::make('Роли', RoleResource::class)])];
+ *         }
+ *     }
+ *
+ * Сама вёрстка — Views/Menu/Menu.blade.php; заменяется файлом {admin.ui}/Menu/Menu.blade.php.
+ */
+class AdminMenu
+{
+    /** @var array<class-string, self> */
+    private static array $instances = [];
+
+    /** @var array<string, array{label: string, plural: string}>|null ресурс => названия (из fluent-цепочки) */
+    private static ?array $meta = null;
+
+    /** @return list<MenuSection> */
+    public function sections(): array
+    {
+        return [];
+    }
+
+    /** Меню приложения (класс из config admin.menu.class или пустое). */
+    public static function current(): self
+    {
+        $class = config('admin.menu.class');
+        $class = is_string($class) && class_exists($class) && is_subclass_of($class, self::class) ? $class : self::class;
+
+        return self::$instances[$class] ??= new $class();
+    }
+
+    /** Названия ресурса из меню: label / plural. Описание меню статично, поэтому читается один раз на процесс. */
+    public static function meta(string $resource): ?array
+    {
+        if (self::$meta === null) {
+            self::$meta = [];
+            $walk = static function (array $nodes) use (&$walk): void {
+                foreach ($nodes as $node) {
+                    if ($node instanceof MenuList) {
+                        $walk($node->nodes());
+                    } elseif ($node instanceof MenuItem && $node->resource !== null) {
+                        self::$meta[$node->resource] ??= [
+                            'label' => (string) ($node->singular ?? $node->label),
+                            'plural' => (string) ($node->pluralLabel ?? $node->label),
+                        ];
+                    }
+                }
+            };
+
+            foreach (self::current()->sections() as $section) {
+                $walk($section->nodes());
+            }
+        }
+
+        return self::$meta[ltrim($resource, '\\')] ?? null;
+    }
+
+    public static function flush(): void
+    {
+        self::$instances = [];
+        self::$meta = null;
+    }
+
+    /**
+     * Меню для шаблона. Показывается только доступное пользователю; пустые списки и отсеки скрываются.
+     * Заодно проверяет поля всех ресурсов: ошибка в объявлении (несуществующая связь) падает сразу.
+     *
+     * Отсек: title (?string), items. Ссылка: type=link, label, icon (html), url, active, badge ([text, class] | null), badged, dot, target.
+     * Список: type=group, title, icon (html), active, badged, dot (классы маячка | null), items.
+     *
+     * @return list<array{title: ?string, items: list<array<string, mixed>>}>
+     */
+    public static function build(Admin $admin): array
+    {
+        $registry = $admin->registry;
+        $path = '/' . trim($admin->request->path(), '/');
+        $ctx = ['admin' => $admin, 'path' => $path, 'listed' => []];
+
+        foreach ($registry->resources() as $class) {
+            (new $class())->leaves(new ResourceRequest($admin->request));
+        }
+
+        $sections = [];
+
+        if ($registry->dashboard() !== null) {
+            $sections[] = ['title' => null, 'items' => [[
+                'type' => 'link', 'label' => (string) __('admin::ui.menu.dashboard'), 'url' => $admin->url('dashboard'),
+                'icon' => '<i class="fa-solid fa-gauge"></i>', 'active' => $path === $admin->url('dashboard'),
+                'badge' => null, 'badged' => false, 'dot' => null,
+            ]]];
+        }
+
+        foreach (self::current()->sections() as $section) {
+            $items = self::nodes($section->nodes(), $ctx);
+
+            if ($items !== []) {
+                $sections[] = ['title' => $section->label === null ? null : UI::text($section->label), 'items' => $items];
+            }
+        }
+
+        # Ресурсы, которых нет в описании меню, не пропадают: идут безымянным отсеком (admin.menu.auto = false отключает).
+        if ((bool) config('admin.menu.auto', true)) {
+            $rest = [];
+
+            foreach ($registry->resources() as $class) {
+                if (!isset($ctx['listed'][$class])) {
+                    $rest[] = MenuItem::make($class::label(), $class);
+                }
+            }
+
+            $items = self::nodes($rest, $ctx);
+            $items !== [] && $sections[] = ['title' => null, 'items' => $items];
+        }
+
+        if ($admin->canMonitor()) {
+            $sections[] = ['title' => (string) __('admin::ui.menu.system'), 'items' => [[
+                'type' => 'link', 'label' => (string) __('admin::ui.menu.monitoring'), 'url' => $admin->url('monitoring'),
+                'icon' => '<i class="fa-solid fa-chart-line"></i>', 'active' => false, 'badge' => null, 'badged' => false,
+                'dot' => null, 'target' => '_blank',
+            ]]];
+        }
+
+        return $sections;
+    }
+
+    /**
+     * @param list<MenuNode> $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function nodes(array $nodes, array &$ctx): array
+    {
+        $out = [];
+
+        foreach ($nodes as $node) {
+            $built = $node instanceof MenuList ? self::group($node, $ctx) : self::link($node, $ctx);
+            $built !== null && $out[] = $built;
+        }
+
+        return $out;
+    }
+
+    private static function group(MenuList $list, array &$ctx): ?array
+    {
+        $items = self::nodes($list->nodes(), $ctx);
+
+        if ($items === []) {
+            return null;
+        }
+
+        $badged = in_array(true, array_column($items, 'badged'), true);
+        $notificate = $list->notificate ?? (bool) config('admin.menu.dot.enabled', true);
+
+        return [
+            'type' => 'group', 'title' => UI::text((string) $list->label),
+            'icon' => $list->iconHtml('fa-solid fa-folder'),
+            'active' => in_array(true, array_column($items, 'active'), true),
+            'badged' => $badged,
+            'dot' => $notificate && $badged ? (string) config('admin.menu.dot.class', 'bg-[#2d7ff9]') : null,
+            'items' => $items,
+        ];
+    }
+
+    private static function link(MenuNode $node, array &$ctx): ?array
+    {
+        if (!$node instanceof MenuItem) {
+            return null;
+        }
+
+        $admin = $ctx['admin'];
+        $label = UI::text((string) $node->label);
+
+        if ($node->resource === null) {
+            return [
+                'type' => 'link', 'label' => $label, 'url' => (string) $node->url, 'icon' => $node->iconHtml('fa-solid fa-link'),
+                'active' => false, 'badge' => null, 'badged' => false, 'dot' => null, 'target' => $node->target,
+            ];
+        }
+
+        $class = $node->resource;
+
+        if ($admin->registry->find($class::slug()) !== $class) {
+            return null;
+        }
+
+        $ctx['listed'][$class] = true;
+
+        if (!$admin->can('viewAny', $class)) {
+            return null;
+        }
+
+        $url = $admin->url($class::slug());
+        $badge = $node->badge ? self::badge(new $class(), $class, $node) : null;
+
+        return [
+            'type' => 'link', 'label' => $label, 'url' => $node->url ?? $url, 'icon' => $node->iconHtml('fa-solid fa-table-list'),
+            'active' => $ctx['path'] === $url || str_starts_with($ctx['path'], $url . '/'),
+            'badge' => $badge, 'badged' => $badge !== null, 'dot' => null, 'target' => $node->target,
+        ];
+    }
+
+    /**
+     * Бейдж: [text, class] или null. Значение — Resource::badge(), цвет: из badge() -> MenuItem::badgeClass() -> Resource::$badgeClass -> admin.menu.badge_class.
+     * Сбой подсчёта не должен ронять админку: вне debug бейдж просто не показывается.
+     */
+    private static function badge(Resource $resource, string $class, MenuItem $item): ?array
+    {
+        try {
+            $value = $resource->badge();
+        } catch (\Throwable $e) {
+            if ((bool) config('app.debug', false)) {
+                throw $e;
+            }
+
+            return null;
+        }
+
+        $color = null;
+
+        if (is_array($value)) {
+            $color = $value['class'] ?? null;
+            $value = $value['text'] ?? ($value[0] ?? null);
+        }
+
+        if ($value === null || $value === false || $value === '') {
+            return null;
+        }
+
+        return [
+            'text' => (string) $value,
+            'class' => (string) ($color ?? $item->badgeClass ?? $class::$badgeClass ?? config('admin.menu.badge_class', 'bg-[#2d7ff9]/10 text-[#2d7ff9]')),
+        ];
+    }
+}

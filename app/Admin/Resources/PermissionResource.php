@@ -7,11 +7,11 @@ namespace App\Admin\Resources;
 use Closure;
 use Neo\Information\Persistence\ORM\Model;
 use Neo\Network\Http\Request;
-use Neo\Presentation\Admin\Fields\ID;
-use Neo\Presentation\Admin\Fields\Select;
-use Neo\Presentation\Admin\Fields\Text;
-use Neo\Presentation\Admin\Resource;
-use Neo\Presentation\Admin\ResourceRequest;
+use Modules\Admin\Fields\ID;
+use Modules\Admin\Fields\Select;
+use Modules\Admin\Fields\Text;
+use Modules\Admin\Resource;
+use Modules\Admin\ResourceRequest;
 use Neo\Security\Authorization\Permission\Permission;
 use Neo\Security\Authorization\Permission\PermissionRegistrar;
 
@@ -24,18 +24,12 @@ class PermissionResource extends Resource
 {
     public static ?string $model = Permission::class;
 
-    public static ?string $label = 'admin.permissions.label';
-    public static ?string $pluralLabel = 'admin.permissions.plural';
 
-    public static string $icon = 'fa-solid fa-key';
-    public static ?string $group = 'admin.groups.protection';
 
     public static int $order = 30;
 
     public static bool $softDeletes = false;
 
-    /** В группе «Защита» маячок о бейджах не нужен. */
-    public static ?bool $badgeDot = false;
 
     private const SEPARATOR = '.';
     private const SUGGESTIONS = ['read', 'create', 'update', 'delete'];

@@ -7,3 +7,5 @@
 - Redis: `CACHE_STORE=redis`, настройки в `app/Config/Cache.php`.
 - Полное описание: `docs/Performance/Memory.md`.
 - Тесты: `neo/Information/Memory/Tests`.
+- Структуры: хеши, множества, sorted set и подсчёты внутри демона (`Memory::hincrby`, `zincrby`, `sinter`, `aggregate`…).
+- Распределённо: `MEMORY_NODES`, TLS, самостоятельный запуск `bin/memoryd.php` как отдельного сервиса.

@@ -30,6 +30,9 @@ final class MemoryBootstrap
     /** shmctl: удалить сегмент (после отключения последнего процесса). */
     public const int IPC_RMID = 0;
 
+    /** shmat: подключить только для чтения (запись из читателя даст SIGSEGV, а не порчу данных). */
+    public const int SHM_RDONLY = 0o10000;
+
     private const string DEFINITIONS = <<<'ANSI_C'
         typedef int key_t;
 
@@ -38,13 +41,14 @@ final class MemoryBootstrap
             uint32_t version;
             uint32_t dirty;
             uint32_t buckets;
-            uint32_t reserved;
+            uint32_t seq;
             uint64_t size;
             uint64_t heapStart;
             uint64_t top;
             uint64_t count;
             uint64_t garbage;
             uint64_t live;
+            uint64_t heartbeat;
         } NeoMemHeader;
 
         typedef struct NeoMemEntry {

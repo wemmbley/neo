@@ -7,23 +7,8 @@
 приложения без боли, с опцией того, что они могут стать монстрами.
 Акцент и упор сделан на быстрый старт и быстрый рост без боли.
 
-# Установка
-
-Для подробностей установки зайдите в файл `INSTALL.MD`.
-
-# Скорость
-
-| Concurrency	 | Neo RPS	   | Laravel RPS | Преимущество Neo |
-|---------------|-------------|-------------|------------------|
-| 10	         | 🏆 `4 641`  | 	2 050	     | **2,26×**        |     
-| 25	         | 🏆 `6 874`  | 	2 263	     | **3,04×**        |       
-| 50	         | 🏆 `6 862`  | 	2 264	     | **3,03×**        |      
-| 100	         | 🏆 `6 858`  | 	2 200	     | **3,12×**        |     
-| 200	         | 🏆 `6 682`  | 	1 999	     | **3,34×**        |    
-| 400	         | 🏆 `6 658`  | 	2 174	     | **3,06×**        |
-
-При `flush_log 2` и `sync_binlog 0` в MySQL RPS пробивает потолок 10.500.
-Laravel себе скромно добавляет лишь 200 от числа общих показателей.
+<br>
+<img style="border-radius: 20px; filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.8))" src="./docs/Images/Screenshot.png">
 
 # Расширения
 
@@ -111,28 +96,16 @@ Laravel себе скромно добавляет лишь 200 от числа 
 - Тестовый фейк-сервер для оффлайн-оплат.
 - Базовые украинские драйвера оплат.
 
-## 📢📝CMS
-- Наследует Administration функионал.
+## 📢📝CMS (в будущем)
+- Требует модуль Administration.
 - Pages, Taxonomies, Tags, Categories.
 - Menu, Comments, Posts, Templates.
 - Система полнотекстового поиска.
 - Аналитика пользователей и ссылок.
 - SEO, meta-поля, URL-Permalinks.
 
-## 🛒🏷️eCommerce
-- Ннаследует CMS функционал.
+## 🛒🏷️eCommerce (в будущем)
+- Требует модули Administration, CMS.
 - Products, Orders, Checkout, Stock.
 - Variants, Payments, Shipping, Cart.
 - Promotions, Coupons, Banners.
-
-## Консоль
-<img src="./docs/Images/Console.png">
-
-## Тестирование
-<img src="./docs/Images/Testing.png">
-
-## Профайлер
-<img src="./docs/Images/Profiler.png">
-
-## Performance
-<img src="./docs/Images/Performance.png">

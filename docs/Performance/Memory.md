@@ -98,6 +98,37 @@ CACHE_STORE=redis
 Размер сегмента: `MEMORY_SIZE` (по умолчанию 128 МБ). Чтобы изменить его у существующего сегмента, запустите
 `php cli serve:memory --reset`. Сегмент удаляет `php cli memory:flush --destroy` (при остановленном демоне).
 
+## Скорость: чтение мимо демона
+
+Круг по сокету стоит ~50 мкс (у Redis через PHP-клиент примерно столько же: время уходит на системные вызовы и
+переключение процессов, а не на хеш-таблицу). Поэтому чтение сделано без сокета: процесс PHP подключается к сегменту
+shm **только на чтение** и ищет ключ сам, без блокировок (seqlock: `seq` и `dirty` в заголовке; запись демона, застигнутая
+посреди чтения, обнаруживается, и чтение повторяется или уходит в сокет). Писатель по-прежнему один, демон.
+
+| Операция (shm, 200 байт)            | Скорость       | Круг       |
+|-------------------------------------|----------------|------------|
+| `get` / `has` / `many` (прямое)     | ~700–800k/с    | ~1,2 мкс   |
+| `get` через сокет (`direct_read=false`) | ~20k/с     | ~50 мкс    |
+| `put` по одному                     | ~19k/с         | ~50 мкс    |
+| `pipeline()`                        | ~120–200k/с    |            |
+| `putMany()` (один MSET)             | ~300k/с        |            |
+
+Условия прямого чтения: демон на этой же машине (unix-сокет или loopback tcp без токена), движок `shm`, `ffi.enable=true`
+(в FPM по умолчанию `preload`, тогда клиент молча ходит в сокет), `direct_read` включён (`auto`: только x86/x64, на ARM
+lock-free чтение требует барьеров памяти, которых у PHP нет). Читатель доверяет сегменту, пока демон шлёт heartbeat
+(раз в секунду, протухает через 3 с): после остановки демона чтение в течение ~1 с ещё может отдавать данные,
+дальше клиент идёт в сокет и получает честную `MemoryConnectionException`. Просроченные ключи читатель видит как
+отсутствующие, удаляет их демон.
+
+Запись по одной упирается в круг по сокету, поэтому пачки пишите так:
+
+```php
+Memory::pipeline(function (Pipeline $p) {
+    $p->put('a', 1, 60)->put('b', [1, 2])->increment('hits')->delete('old');
+});                                   // → [true, true, 5, 1]: одним кругом, результаты по порядку
+Memory::putMany([...], 60);           // однородные записи одним MSET
+```
+
 ## API
 
 ```php
@@ -182,6 +213,103 @@ curl -X POST -H 'Authorization: Bearer T' localhost:9511/save  # так же /fl
 
 Словарь грузится одним запросом на процесс, новое пишется пачкой. Сбой кэша всегда превращается в обычный
 расчёт. `Renderer::flush()` и `php cli memory:flush --prefix=neo:view.compiled.` сбрасывают шаблоны.
+
+## Хеши, множества, sorted set и подсчёты в демоне
+
+Кроме строк демон хранит структуры. Всё считается внутри демона, атомарно (цикл событий однопоточный):
+не нужно читать данные, менять в PHP и писать обратно.
+
+```php
+// Хеш: поля любых типов
+Memory::hset('user:7', ['name' => 'Иван', 'visits' => 0]);
+Memory::hincrby('user:7', 'visits');            // 1, атомарно; hincrby('..', 'balance', 2.5) для дробей
+Memory::hgetall('user:7'); Memory::hget('user:7', 'name'); Memory::hmget('user:7', ['name', 'visits']);
+Memory::hdel('user:7', 'name'); Memory::hlen('user:7'); Memory::hexists('user:7', 'visits');
+
+// Множество
+Memory::sadd('online', 'ann', 'bob'); Memory::srem('online', 'bob'); Memory::smembers('online');
+Memory::sinter('online', 'admins'); Memory::sunion(...); Memory::sdiff(...);
+Memory::sinterstore('both', 'online', 'admins');  // + sunionstore, sdiffstore
+Memory::spop('queue', 3); Memory::srandmember('online'); Memory::sismember('online', 'ann'); Memory::scard('online');
+
+// Sorted set: рейтинги, ленты, очереди по времени
+Memory::zadd('top', ['ann' => 150, 'bob' => 90]);
+Memory::zincrby('top', 'bob', 70);                 // 160.0
+Memory::zrevrange('top', 0, 9, true);              // топ-10: ['bob' => 160.0, 'ann' => 150.0]
+Memory::zrank('top', 'ann'); Memory::zrevrank('top', 'ann');
+Memory::zrangebyscore('top', '(100', '+inf', true, 0, 20);   // по счёту: «(» исключает границу
+Memory::zcount('top', 100, 200); Memory::zscore('top', 'ann');
+Memory::zpopmin('queue', 5); Memory::zpopmax('top');  // достать и удалить
+Memory::zremrangebyscore('events', '-inf', time() - 3600);   // выбросить старое
+Memory::zunionstore('week', ['mon' => 1, 'tue' => 1]);       // с весами; zinterstore: пересечение
+
+// Подсчёты внутри демона без выгрузки данных
+Memory::aggregate('top', 'sum');                   // count | sum | min | max | avg
+Memory::aggregate('user:7', 'sum');                // по числовым значениям хеша
+Memory::type('top');                               // string | hash | set | zset | none
+```
+
+Срок жизни, удаление и поиск те же, что у строк: `Memory::expire('online', 60)`, `ttl`, `delete`, `keys`, `flushPrefix`, `flush`,
+`Memory::pipeline(...)` (там есть `hset`, `hincrby`, `sadd`, `zadd`, `zincrby`, `zrem`). Структура и строка не могут делить
+один ключ: попытка вернёт ошибку `WRONGTYPE`. Пустая структура исчезает сама. Баллы sorted set: числа, `+inf`/`-inf`;
+элементы сравниваются побайтово. Ранги и диапазоны не пересортировывают набор (вставка по бинарному поиску).
+
+Особенности: структуры живут в куче процесса демона, а не в shm. Поэтому (1) прямого чтения из shm для них нет, всё через сокет;
+(2) от падения демона их спасает sqlite-снимок (раз в минуту, целиком по изменённым структурам), а не shm; (3) всего в них
+не больше `memory.structures.max_items` элементов (5 млн), а память ограничивает `memory_limit` демона.
+
+## Распределённая работа: демон как отдельный сервис (как Redis)
+
+Демон можно вынести с веб-сервера на отдельные машины. Клиент делит ключи между узлами консистентным хешированием
+(при добавлении узла уходит ~1/N ключей, для кэша это просто промах).
+
+**1. Запуск демона на сервере** без фреймворка (нужна папка `neo/`, PHP 8.3+, pcntl; для shm ещё ffi):
+
+```bash
+php neo/Information/Memory/bin/memoryd.php --host=0.0.0.0 --port=9510 --token=СЕКРЕТ \
+    --tls-cert=/etc/memoryd/cert.pem --tls-key=/etc/memoryd/key.pem --data=/var/lib/memoryd
+```
+
+Параметры: `--engine`, `--size`, `--no-snapshot`, `--retention-days`, `--http-port` (админ API), `--tls-ca`, `--tls-client-auth`
+(только клиенты с сертификатом этого CA), `--config=memory.json`. Все они же через `MEMORYD_*`. Вне loopback токен обязателен
+(без него демон не стартует). Под systemd: `ExecStart=/usr/bin/php .../memoryd.php ...`, `Restart=always`.
+Либо обычный `php cli serve:memory --transport=tcp --host=0.0.0.0 --token=...` из проекта.
+
+**2. Клиенты** (`.env` веб-серверов):
+
+```dotenv
+CACHE_ENABLED=true
+CACHE_STORE=memory
+MEMORY_TRANSPORT=tcp
+MEMORY_TCP_HOST=10.0.0.5          # один удалённый демон
+MEMORY_TOKEN=СЕКРЕТ
+MEMORY_TLS=true
+MEMORY_TLS_CA=/etc/memoryd/ca.pem
+MEMORY_TLS_PEER_NAME=memory.internal
+
+# или кластер из нескольких узлов (токен и TLS общие из transports.tcp)
+MEMORY_NODES=10.0.0.5:9510,10.0.0.6:9510,10.0.0.7:9510
+```
+
+Для узлов с разными настройками задайте в `app/Config/Cache.php` `memory.nodes` массивом:
+`[['host' => '10.0.0.5', 'port' => 9510, 'weight' => 2, 'token' => '..'], ['transport' => 'unix', 'path' => '...']]`.
+
+**Как это работает**
+
+- Ключ → узел: консистентное кольцо (128 точек на вес узла). Операции над несколькими ключами (`many`, `putMany`, `delete`,
+  `pipeline`) группируются по узлам, ответы собираются в исходном порядке. `keys`, `flush`, `flushPrefix`, `prune`, `stats`,
+  `ping` обходят все узлы (`stats()` возвращает `['cluster' => true, 'nodes' => [...]]`).
+- Теги: всё внутри фигурных скобок определяет узел: `{user:7}:profile`, `{user:7}:cart` лежат вместе. Операции над несколькими
+  ключами (`sinter`, `sunionstore`, `zunionstore`...) требуют одного узла: ключи на разных узлах дают `MemoryException`
+  с подсказкой про тег, а не молчаливо неверный результат.
+- Упавший узел: операции над его ключами бросают `MemoryConnectionException` (`Cache::` с `fail_silently` превращает это в промах),
+  остальные ключи работают. Репликации и автоматического переезда ключей нет: узел это кэш/рабочая память. Вернулся узел
+  (с shm или снимком из sqlite) — вернулись и его данные.
+- Прямое чтение из shm работает только для одного локального демона; в кластере и для удалённого узла всё идёт по сокету.
+- TLS: `tls://`, сертификат демона (`cert`/`key`), проверка клиентом (`cafile`, `peer_name`, `verify`), по желанию взаимная
+  (`require_client_cert`). Рукопожатие делается синхронно внутри цикла демона (до 1 с на новое соединение), поэтому держите
+  соединения постоянными (клиент так и делает) и закрывайте порт файрволом от посторонних. Для высоконагруженной сети
+  альтернатива: демон на loopback и туннель WireGuard/stunnel.
 
 ## Redis
 

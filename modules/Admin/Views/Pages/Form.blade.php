@@ -2,7 +2,7 @@
 
 @section('assets')
     @foreach($assets as $asset)
-        <script src="{{ resource('JS/' . $asset . '.min.js') }}"></script>
+        <script src="{{ $admin->asset('JS/' . $asset . '.min.js') }}"></script>
     @endforeach
 @endsection
 

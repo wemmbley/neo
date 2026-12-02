@@ -49,6 +49,9 @@ class File extends Field
     /** @var array<string, string> id записи => URL превью (заполняет preload()) */
     private array $thumbs = [];
 
+    /** @var array<string, string> id записи => URL оригинала (для увеличения по клику) */
+    private array $fulls = [];
+
     private string $primary = 'id';
 
     protected function configure(): void
@@ -367,7 +370,7 @@ class File extends Field
     /** Таблица: одним запросом берём превью всех строк страницы. */
     public function preload(array $rows, string $primaryColumn): void
     {
-        $this->thumbs = [];
+        $this->thumbs = $this->fulls = [];
         $this->primary = $primaryColumn;
 
         if ($this->collection === null || $this->modelClass === null) {
@@ -391,6 +394,7 @@ class File extends Field
 
         foreach ($list as $media) {
             $this->thumbs[(string) $media->model_id] ??= $media->getUrl($this->conversion);
+            $this->fulls[(string) $media->model_id] ??= $media->getUrl();
         }
     }
 
@@ -432,6 +436,16 @@ class File extends Field
 
         if ($this->collection !== null) {
             return $this->thumbs[(string) ($row[$this->primary] ?? '')] ?? null;
+        }
+
+        return $value === null || $value === '' ? null : $this->url((string) $value);
+    }
+
+    /** Оригинал для увеличения по клику на превью в таблице (display() отдаёт превью). */
+    public function fullUrl(mixed $value, array $row = []): ?string
+    {
+        if ($this->collection !== null) {
+            return $this->fulls[(string) ($row[$this->primary] ?? '')] ?? null;
         }
 
         return $value === null || $value === '' ? null : $this->url((string) $value);

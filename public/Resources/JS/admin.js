@@ -11,6 +11,12 @@
 	const clone = (v) => JSON.parse(JSON.stringify(v));
 
 	/** Строка интерфейса из S.lang (переводы приходят с сервера: Lang/Ru, En, Ua). */
+	// Подписи lightbox (увеличение картинок по клику) берём из переводов админки.
+	const galleryTexts = (S) => {
+		const t = (S.lang && S.lang.gallery) || (S.__lang && S.__lang.gallery);
+		if (t && g.WGallery && typeof g.WGallery.configure === 'function') g.WGallery.configure({ i18n: t });
+	};
+
 	const tr = (S, group, key, fallback) => ((S.lang || {})[group] || {})[key] || fallback || key;
 
 	/** POST JSON с CSRF. */
@@ -71,12 +77,14 @@
 
 	function index() {
 		const S = readState();
+		galleryTexts(S);
 
 		const cell = (tpl) => $('<template>' + tpl + '</template>').state(() => ({ value: '', row: null }));
 
 		const yes = tr(S, 'common', 'yes'), no = tr(S, 'common', 'no'), fileLabel = tr(S, 'common', 'file');
 		const AdminBadge = cell('<span class="rounded-full px-2 py-0.5 text-xs font-medium" w-class="{ \'bg-green-100 text-green-800\': value, \'bg-[#eef1f6] text-[#52606d]\': !value }">{{ value ? \'' + yes + '\' : \'' + no + '\' }}</span>');
-		const AdminThumb = cell('<img w-if="value" w-src="value" alt="" class="h-9 w-9 rounded object-cover">');
+		// Клик по миниатюре открывает оригинал в lightbox (wex-carousel: w-zoom-lightbox); row._full: превью -> полный размер.
+		const AdminThumb = cell('<img w-if="value" w-src="value" w-zoom-lightbox w-full="{{ row && row._full && row._full[value] ? row._full[value] : value }}" alt="" class="h-9 w-9 cursor-zoom-in rounded object-cover">');
 		const AdminSwatch = cell('<span w-if="value" class="inline-flex items-center gap-2"><i class="inline-block h-4 w-4 rounded border border-[#d5dbe5]" style="background-color: {{ value }}"></i>{{ value }}</span>');
 		const AdminLink = cell('<a w-if="value" href="{{ value }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">' + fileLabel + '</a>');
 		const AdminTruncate = cell('<span class="inline-block max-w-xs truncate align-bottom" title="{{ value }}">{{ value }}</span>');
@@ -206,6 +214,7 @@
 
 	function show() {
 		const DOCS = readState();
+		galleryTexts(DOCS);
 
 		// Документ рендерит WexDoc.renderDoc: текст экранируется, значения записи в Wex-шаблон не попадают.
 		document.querySelectorAll('[data-doc]').forEach((el) => {

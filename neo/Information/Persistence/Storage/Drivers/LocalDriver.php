@@ -343,7 +343,16 @@ class LocalDriver implements DriverContract, ShouldProvideUrlContract, ShouldPro
         $relative = PathNormalizer::normalize($path);
         $encoded = implode('/', array_map('rawurlencode', explode('/', $relative)));
 
-        return rtrim($this->url, '/') . '/' . $encoded;
+        $base = trim($this->url);
+
+        # «localhost/storage» (APP_URL без схемы) браузер разрешил бы как относительный путь, а «//localhost/...» ушёл бы на порт 80,
+        # даже если сайт открыт на другом порту или как 127.0.0.1. Без схемы хост не нужен: отдаём путь от корня сайта («/storage»).
+        if ($base !== '' && $base[0] !== '/' && !preg_match('~^[a-z][a-z0-9+.-]*://~i', $base)) {
+            $slash = strpos($base, '/');
+            $base = $slash === false ? '' : substr($base, $slash);
+        }
+
+        return rtrim($base, '/') . '/' . $encoded;
     }
 
     public function path(string $path): string

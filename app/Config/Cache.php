@@ -52,6 +52,11 @@ return [
         # Ключ сегмента shm. null: вычисляется из пути проекта, чтобы разные проекты не пересекались.
         'shm_key' => env('MEMORY_SHM_KEY'),
 
+        # Читать из shm напрямую, минуя сокет: ~1 мкс вместо ~50 (нужен демон на этой же машине).
+        # auto: включено на x86/x64, на ARM выключено; true/false: принудительно.
+        # Для PHP-FPM нужен ffi.enable=true в php.ini (при `preload` чтение молча идёт через сокет).
+        'direct_read' => env('MEMORY_DIRECT_READ', 'auto'),
+
         # Максимальный размер одного значения, байт.
         'max_value' => (int) env('MEMORY_MAX_VALUE', 16 * 1024 * 1024),
 
@@ -64,6 +69,17 @@ return [
         # true: если демон лёг, Cache:: не бросает исключение (чтение — промах, запись — false).
         'fail_silently' => filter_var(env('MEMORY_FAIL_SILENTLY', true), FILTER_VALIDATE_BOOL),
 
+        # Распределённый режим: демоны на отдельных серверах. Клиент делит ключи между узлами консистентным
+        # хешированием. Строка «host:port,host:port» (токен и TLS берутся из transports.tcp) либо список массивов
+        # [['host' => .., 'port' => .., 'token' => .., 'tls' => [..], 'weight' => 2], ['transport' => 'unix', 'path' => ..]].
+        # Пусто: один демон из `transport`. Связанные ключи держите на одном узле тегом: {user:7}:profile, {user:7}:cart.
+        'nodes' => env('MEMORY_NODES', ''),
+
+        # Структуры (хеши, множества, sorted set) живут в куче демона; ограничение на число элементов суммарно.
+        'structures' => [
+            'max_items' => (int) env('MEMORY_STRUCTURES_MAX_ITEMS', 5_000_000),
+        ],
+
         'transports' => [
             # Основной локальный транспорт Sync-FPM. Доступ — правами на файл сокета.
             'unix' => [
@@ -75,6 +91,17 @@ return [
                 'host' => env('MEMORY_TCP_HOST', '127.0.0.1'),
                 'port' => (int) env('MEMORY_TCP_PORT', 9510),
                 'token' => env('MEMORY_TOKEN', ''),
+                # Шифрование канала (tls://). Для связи между машинами включайте обязательно: иначе токен и данные
+                # идут открытым текстом. cert/key: сертификат демона; cafile + peer_name: проверка на стороне клиента;
+                # verify=false: не проверять сертификат (только для теста); require_client_cert: взаимная проверка.
+                'tls' => [
+                    'enabled' => filter_var(env('MEMORY_TLS', false), FILTER_VALIDATE_BOOL),
+                    'cert' => env('MEMORY_TLS_CERT', ''),
+                    'key' => env('MEMORY_TLS_KEY', ''),
+                    'cafile' => env('MEMORY_TLS_CA', ''),
+                    'peer_name' => env('MEMORY_TLS_PEER_NAME', ''),
+                    'verify' => filter_var(env('MEMORY_TLS_VERIFY', true), FILTER_VALIDATE_BOOL),
+                ],
             ],
 
             # Административный API: мониторинг и диагностика (/health, /stats, /metrics, /keys, /entry, /log ...).

@@ -424,8 +424,18 @@ final class SharedTable implements TableContract
         ];
     }
 
+    /**
+     * Отметка «демон жив» для прямых читателей ({@see SharedReader}): они доверяют сегменту, только пока она свежая.
+     * 0 — демона нет (штатная остановка).
+     */
+    public function heartbeat(?int $time = null): void
+    {
+        $this->header->heartbeat = $time ?? ($this->clock)();
+    }
+
     public function close(): void
     {
+        $this->header->heartbeat = 0;
         $this->ffi->shmdt($this->base);
     }
 
@@ -443,6 +453,8 @@ final class SharedTable implements TableContract
 
     private function end(): void
     {
+        # seq растёт до сброса dirty: читатель, начавший чтение до записи, увидит другой seq и повторит.
+        $this->header->seq++;
         $this->header->dirty = 0;
     }
 

@@ -2,6 +2,7 @@
 
 @section('assets')
     <script src="{{ $admin->asset('JS/wex-datatable.min.js') }}"></script>
+    <script src="{{ $admin->asset('JS/wex-carousel.min.js') }}"></script>
 @endsection
 
 @section('content')

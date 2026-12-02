@@ -6,8 +6,8 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', $title ?? 'Admin') — {{ $admin->title() }}</title>
     <script>window.Quas = { AutoDarkMode: false };</script>
-    <script src="{{ resource('JS/Quas.js') }}"></script>
-    <script src="{{ resource('JS/wex.min.js') }}"></script>
+    <script src="{{ $admin->asset('JS/Quas.js') }}"></script>
+    <script src="{{ $admin->asset('JS/wex.min.js') }}"></script>
     <script>window.jQuery = window.jQuery || window.$; /* плагины Wex берут jQuery из global.jQuery; встроенного $ Wex достаточно */</script>
     @yield('assets')
     <link rel="stylesheet" href="{{ resource('Fonts/FontAwesome/css/all.css') }}">

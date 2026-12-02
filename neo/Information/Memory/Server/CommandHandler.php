@@ -6,6 +6,7 @@ namespace Neo\Information\Memory\Server;
 
 use Closure;
 use Neo\Information\Memory\Codec;
+use Neo\Information\Memory\Engine\Structures;
 use Neo\Information\Memory\Engine\TableContract;
 use Neo\Information\Memory\Exceptions\MemoryException;
 use Neo\Information\Memory\Exceptions\MemoryFullException;
@@ -28,10 +29,14 @@ final class CommandHandler
     private bool $flushed = false;
 
     /** @var array<string, int> */
-    private array $counters = ['get' => 0, 'hit' => 0, 'miss' => 0, 'set' => 0, 'delete' => 0, 'incr' => 0, 'other' => 0, 'errors' => 0];
+    private array $counters = ['get' => 0, 'hit' => 0, 'miss' => 0, 'set' => 0, 'delete' => 0, 'incr' => 0, 'struct' => 0, 'other' => 0, 'errors' => 0];
 
     /** @var Closure(): int */
     private Closure $clock;
+
+    private Structures $structures;
+
+    private StructureCommands $structureCommands;
 
     /**
      * @param Closure(): array<string, mixed>|null $extra дополнительные разделы stats (демон добавляет свои)
@@ -43,8 +48,16 @@ final class CommandHandler
         ?Closure $clock = null,
         private readonly ?Closure $extra = null,
         private readonly ?Closure $maintenance = null,
+        ?Structures $structures = null,
     ) {
         $this->clock = $clock ?? static fn (): int => time();
+        $this->structures = $structures ?? new Structures(clock: $this->clock);
+        $this->structureCommands = new StructureCommands($this->structures);
+    }
+
+    public function structures(): Structures
+    {
+        return $this->structures;
     }
 
     public function table(): TableContract
@@ -53,11 +66,15 @@ final class CommandHandler
     }
 
     /**
-     * @return array{flushed: bool, keys: list<string>}
+     * @return array{flushed: bool, keys: list<string>, structs: array{flushed: bool, keys: list<string>}}
      */
     public function takeDirty(): array
     {
-        $taken = ['flushed' => $this->flushed, 'keys' => array_map('strval', array_keys($this->dirty))];
+        $taken = [
+            'flushed' => $this->flushed,
+            'keys' => array_map('strval', array_keys($this->dirty)),
+            'structs' => $this->structures->takeDirty(),
+        ];
         $this->dirty = [];
         $this->flushed = false;
 
@@ -96,6 +113,24 @@ final class CommandHandler
      */
     private function dispatch(int $op, array $f): string
     {
+        if ($op >= 0x40 && $op < 0x80) {
+            $this->counters['struct']++;
+
+            # Структура не может занять ключ, где уже лежит строка.
+            $created = match ($op) {
+                Op::HSET, Op::HSETNX, Op::HINCRBY, Op::SADD, Op::ZINCRBY, Op::ZSTORE => $f[0] ?? null,
+                Op::ZADD => $f[1] ?? null,
+                Op::SETOP => ($f[1] ?? '') === '' ? null : $f[1],
+                default => null,
+            };
+
+            if ($created !== null && $created !== '' && $this->table->get($created) !== null) {
+                throw new MemoryException("WRONGTYPE: «{$created}» хранит строку, а не структуру.");
+            }
+
+            return $this->structureCommands->handle($op, $f);
+        }
+
         switch ($op) {
             case Op::PING:
                 return Frame::body(Frame::OK, ['PONG']);
@@ -127,7 +162,7 @@ final class CommandHandler
                 return Frame::body(Frame::OK, $values);
 
             case Op::SET:
-                $key = $this->key($f, 0);
+                $key = $this->plain($f, 0);
                 $this->table->set($key, $this->value($f, 1), $this->expires($f, 2));
                 $this->dirty[$key] = true;
                 $this->counters['set']++;
@@ -135,7 +170,7 @@ final class CommandHandler
                 return Frame::body(Frame::OK);
 
             case Op::ADD:
-                $key = $this->key($f, 0);
+                $key = $this->plain($f, 0);
                 $added = $this->table->add($key, $this->value($f, 1), $this->expires($f, 2));
 
                 if ($added) {
@@ -149,7 +184,7 @@ final class CommandHandler
                 $expires = $this->expires($f, 0);
 
                 for ($i = 1; $i + 1 < count($f); $i += 2) {
-                    $key = $this->key($f, $i);
+                    $key = $this->plain($f, $i);
                     $this->table->set($key, $this->value($f, $i + 1), $expires);
                     $this->dirty[$key] = true;
                     $this->counters['set']++;
@@ -164,6 +199,8 @@ final class CommandHandler
                     if ($this->table->delete((string) $key)) {
                         $count++;
                         $this->dirty[(string) $key] = true;
+                    } elseif ($this->structures->delete((string) $key)) {
+                        $count++;
                     }
                 }
 
@@ -172,10 +209,12 @@ final class CommandHandler
                 return Frame::body(Frame::OK, [$count]);
 
             case Op::HAS:
-                return Frame::body(Frame::OK, [$this->table->get($this->key($f, 0)) !== null ? 1 : 0]);
+                $key = $this->key($f, 0);
+
+                return Frame::body(Frame::OK, [$this->table->get($key) !== null || $this->structures->has($key) ? 1 : 0]);
 
             case Op::INCR:
-                return $this->increment($this->key($f, 0), $this->value($f, 1));
+                return $this->increment($this->plain($f, 0), $this->value($f, 1));
 
             case Op::EXPIRE:
                 $key = $this->key($f, 0);
@@ -183,21 +222,29 @@ final class CommandHandler
 
                 if ($done) {
                     $this->dirty[$key] = true;
+                } else {
+                    $done = $this->structures->expire($key, $this->expires($f, 1));
                 }
 
                 return Frame::body($done ? Frame::OK : Frame::MISS);
 
             case Op::TTL:
-                $item = $this->table->get($this->key($f, 0));
+                $key = $this->key($f, 0);
+                $item = $this->table->get($key);
 
                 if ($item === null) {
-                    return Frame::body(Frame::MISS);
+                    $expires = $this->structures->expiresAt($key);
+
+                    return $expires === null
+                        ? Frame::body(Frame::MISS)
+                        : Frame::body(Frame::OK, [$expires === 0 ? -1 : max(0, $expires - ($this->clock)())]);
                 }
 
                 return Frame::body(Frame::OK, [$item[1] === 0 ? -1 : max(0, $item[1] - ($this->clock)())]);
 
             case Op::FLUSH:
                 $this->table->flush();
+                $this->structures->flush();
                 $this->dirty = [];
                 $this->flushed = true;
 
@@ -207,8 +254,9 @@ final class CommandHandler
                 $prefix = (string) ($f[0] ?? '');
 
                 if ($prefix === '') {
-                    $count = $this->table->count();
+                    $count = $this->table->count() + $this->structures->count();
                     $this->table->flush();
+                    $this->structures->flush();
                     $this->dirty = [];
                     $this->flushed = true;
 
@@ -216,7 +264,7 @@ final class CommandHandler
                 }
 
                 $keys = $this->table->keys($prefix);
-                $count = $this->table->deletePrefix($prefix);
+                $count = $this->table->deletePrefix($prefix) + count($this->structures->deletePrefix($prefix));
 
                 foreach ($keys as $key) {
                     $this->dirty[$key] = true;
@@ -227,12 +275,20 @@ final class CommandHandler
                 return Frame::body(Frame::OK, [$count]);
 
             case Op::KEYS:
-                return Frame::body(Frame::OK, $this->table->keys((string) ($f[0] ?? ''), (int) ($f[1] ?? 0)));
+                $limit = (int) ($f[1] ?? 0);
+                $keys = $this->table->keys((string) ($f[0] ?? ''), $limit);
+
+                if ($limit === 0 || count($keys) < $limit) {
+                    $keys = array_merge($keys, $this->structures->keys((string) ($f[0] ?? '')));
+                    $limit > 0 && $keys = array_slice($keys, 0, $limit);
+                }
+
+                return Frame::body(Frame::OK, $keys);
 
             case Op::PRUNE:
                 $this->counters['other']++;
 
-                return Frame::body(Frame::OK, [$this->table->prune()]);
+                return Frame::body(Frame::OK, [$this->table->prune() + count($this->structures->prune())]);
 
             case Op::SAVE:
             case Op::CLEANUP:
@@ -244,7 +300,7 @@ final class CommandHandler
 
             case Op::STATS:
                 return Frame::body(Frame::OK, [json_encode(
-                    ['table' => $this->table->stats(), 'counters' => $this->counters] + ($this->extra === null ? [] : ($this->extra)()),
+                    ['table' => $this->table->stats(), 'structures' => ['keys' => $this->structures->count(), 'elements' => $this->structures->elements()], 'counters' => $this->counters] + ($this->extra === null ? [] : ($this->extra)()),
                     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
                 )]);
         }
@@ -287,6 +343,18 @@ final class CommandHandler
 
         if ($key === null || $key === '') {
             throw new MemoryException('Ключ не может быть пустым.');
+        }
+
+        return $key;
+    }
+
+    /** Ключ для строкового значения: занятый структурой — ошибка типа (как WRONGTYPE в Redis). */
+    private function plain(array $f, int $i): string
+    {
+        $key = $this->key($f, $i);
+
+        if ($this->structures->has($key)) {
+            throw new MemoryException("WRONGTYPE: «{$key}» хранит структуру (" . Structures::label((string) $this->structures->kind($key)) . "), а не строку.");
         }
 
         return $key;

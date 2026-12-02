@@ -13,6 +13,13 @@ class StorageTransfer extends Transfer
 
     public array $links = [];
 
+    /** Запасной маршрут GET /{prefix}/{путь} (см. Storage/routes.php и config storage.route). */
+    public array $route = [
+        'enabled' => false,
+        'prefix' => 'storage',
+        'disk' => 'public',
+    ];
+
     public function validateDefault(Rule $rule): Rule
     {
         return $rule
@@ -47,5 +54,16 @@ class StorageTransfer extends Transfer
     {
         return $rule
             ->array();
+    }
+
+    public function validateRoute(Rule $rule): Rule
+    {
+        return $rule
+            ->associative()
+            ->shape([
+                'enabled?' => fn (Rule $rule) => $rule->bool(),
+                'prefix?' => fn (Rule $rule) => $rule->string()->min(1),
+                'disk?' => fn (Rule $rule) => $rule->string()->min(1),
+            ]);
     }
 }

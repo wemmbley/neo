@@ -158,6 +158,11 @@ final class AdminController
             foreach ($fields as $field) {
                 $value = $this->dig($row, $field->name);
                 $row[$field->name] = $field->display($value, $row);
+
+                # Превью -> оригинал: таблица показывает миниатюру, а по клику открывает полный размер (lightbox).
+                if ($field instanceof \Modules\Admin\Fields\Image && is_string($row[$field->name]) && $row[$field->name] !== '') {
+                    $row['_full'][$row[$field->name]] = $field->fullUrl($value, $row) ?? $row[$field->name];
+                }
             }
 
             $result['data'][$i] = $row;
@@ -289,6 +294,11 @@ final class AdminController
                 continue;
             }
 
+            if ($field instanceof Repeater) {
+                $rows[] = ['label' => $field->label, 'kind' => 'rows', 'name' => $field->name, 'value' => null] + $this->repeaterRows($field, $value);
+                continue;
+            }
+
             $shown = $field->display($value, $values);
             $kind = match (true) {
                 $field instanceof File => ($field instanceof \Modules\Admin\Fields\Image ? 'image' : 'link'),
@@ -305,8 +315,42 @@ final class AdminController
             'title' => $res->title($record), 'rows' => $rows, 'trashed' => $record->trashed(),
             'canUpdate' => !$record->trashed() && $admin->can('update', $class, $record),
             'canDelete' => $admin->can('delete', $class, $record),
-            'docs' => json_encode($docs, self::JSON), 'hasDocs' => $docs !== [],
+            'docs' => json_encode($docs + ['__lang' => ['gallery' => __('admin::ui.gallery')]], self::JSON), 'hasDocs' => $docs !== [],
         ]);
+    }
+
+    /**
+     * Строки повторителя для просмотра: колонки по полям, ячейка знает свой вид (галочка, цвет, картинка, текст).
+     *
+     * @return array{columns: list<array{label: string, kind: string}>, items: list<list<array{kind: string, value: mixed}>>}
+     */
+    private function repeaterRows(Repeater $field, mixed $value): array
+    {
+        $kindOf = static fn (Field $c): string => match (true) {
+            $c instanceof \Modules\Admin\Fields\Image => 'image',
+            $c instanceof File => 'link',
+            $c->type === 'boolean' => 'boolean',
+            $c instanceof \Modules\Admin\Fields\Color => 'color',
+            default => 'text',
+        };
+
+        $columns = array_map(static fn (Field $c): array => ['label' => $c->label, 'kind' => $kindOf($c)], $field->children());
+        $source = is_string($value) ? json_decode($value, true) : $value;
+        $items = [];
+
+        foreach (is_array($source) ? array_values($source) : [] as $row) {
+            $cells = [];
+
+            foreach ($field->children() as $child) {
+                $raw = is_array($row) ? ($row[$child->name] ?? null) : null;
+                $shown = $child->display($raw, is_array($row) ? $row : []);
+                $cells[] = ['kind' => $kindOf($child), 'value' => is_scalar($shown) || $shown === null ? $shown : json_encode($shown, self::JSON)];
+            }
+
+            $items[] = $cells;
+        }
+
+        return ['columns' => $columns, 'items' => $items];
     }
 
     # ================================================================ удаление

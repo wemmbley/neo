@@ -137,6 +137,7 @@ final class MemoryServer
             $this->clock,
             fn (): array => $this->extraStats(),
             fn (string $what): string => $what === 'save' ? $this->save() : $this->cleanup(),
+            new \Neo\Information\Memory\Engine\Structures((int) $this->settings->get('structures.max_items', 5_000_000), $this->clock),
         );
 
         $this->log('info', "Memory стартует: движок {$this->table->name()}, транспорт {$this->main->describe()}, pid " . getmypid());
@@ -212,6 +213,20 @@ final class MemoryServer
 
     private function restore(): void
     {
+        $this->restoreTable();
+
+        # Структуры живут в куче демона (не в shm), поэтому поднимаются из снимка в любом случае.
+        if ($this->settings->restore() && $this->snapshot !== null && $this->settings->snapshotEnabled()) {
+            $restored = $this->snapshot->restoreStructures($this->handler->structures(), $this->now());
+
+            if ($restored > 0) {
+                $this->log('info', "Структуры восстановлены из sqlite: {$restored}.");
+            }
+        }
+    }
+
+    private function restoreTable(): void
+    {
         $table = $this->table;
 
         if ($table instanceof SharedTable) {
@@ -248,6 +263,7 @@ final class MemoryServer
         if ($this->settings->sweepInterval() > 0) {
             $this->loop->every((float) $this->settings->sweepInterval(), function (): void {
                 $this->table->prune();
+                $this->handler->structures()->prune();
             });
         }
 
@@ -256,6 +272,12 @@ final class MemoryServer
         }
 
         $this->loop->every(5.0, fn () => $this->dropIdleHttp());
+
+        if ($this->table instanceof SharedTable) {
+            $table = $this->table;
+            $table->heartbeat();
+            $this->loop->every(1.0, static fn () => $table->heartbeat());
+        }
 
         if (function_exists('pcntl_async_signals') && function_exists('pcntl_signal')) {
             pcntl_async_signals(true);
@@ -277,6 +299,15 @@ final class MemoryServer
 
         $dirty = $this->handler->takeDirty();
         $rows = $this->snapshot->write($this->table, $dirty['keys'], $dirty['flushed'], $this->now());
+        $structRows = $this->snapshot->writeStructures($this->handler->structures(), $dirty['structs'], $this->now());
+
+        if ($structRows === 0 && $this->snapshot->lastError() !== null && ($dirty['structs']['keys'] !== [] || $dirty['structs']['flushed'])) {
+            foreach ($dirty['structs']['keys'] as $key) {
+                $this->handler->structures()->touch($key);
+            }
+        }
+
+        $rows += $structRows;
 
         if ($this->snapshot->lastError() !== null && $rows === 0 && ($dirty['keys'] !== [] || $dirty['flushed'])) {
             # Запись не удалась: вернуть ключи в очередь, чтобы не потерять изменения.
@@ -322,8 +353,9 @@ final class MemoryServer
         }
 
         $this->snapshot->forget($dead);
+        $structs = $this->snapshot->cleanupStructures($this->handler->structures(), $this->settings->retentionDays(), $this->now());
         $message = "арена: {$pruned} просроченных; sqlite: {$result['expired']} просроченных, "
-            . count($dead) . " старых, {$result['log']} строк журнала; живых обновлено: {$refreshed}";
+            . count($dead) . " старых, {$result['log']} строк журнала; живых обновлено: {$refreshed}; структур удалено: {$structs}";
         $this->log('info', 'Очистка: ' . $message);
 
         return $message;
@@ -364,7 +396,9 @@ final class MemoryServer
     private function accept($server, string $kind): void
     {
         for ($i = 0; $i < 64; $i++) {
-            $stream = @stream_socket_accept($server, 0);
+            # TLS: рукопожатие делает сам accept, ему нужно время (сокет уже читаем, данные ClientHello на месте).
+            $tls = $kind === 'rpc' && $this->main instanceof TcpTransport && $this->main->isTls();
+            $stream = @stream_socket_accept($server, $tls ? 1.0 : 0);
 
             if ($stream === false) {
                 return;
@@ -372,7 +406,7 @@ final class MemoryServer
 
             stream_set_blocking($stream, false);
 
-            if ($this->main instanceof TcpTransport && $kind === 'rpc') {
+            if ($this->main instanceof TcpTransport && $kind === 'rpc' && !$this->main->isTls()) {
                 TcpTransport::noDelay($stream);
             }
 
@@ -389,6 +423,12 @@ final class MemoryServer
             ];
             $this->connectionsTotal++;
             $this->loop->onReadable($stream, fn () => $this->read($id));
+
+            # TLS: по одному соединению за событие (повторный accept с таймаутом ждал бы пустую очередь целую секунду),
+            # остальные ожидающие подхватит следующий проход цикла.
+            if ($tls) {
+                return;
+            }
         }
     }
 
@@ -396,6 +436,23 @@ final class MemoryServer
     {
         $client = &$this->clients[$id];
         $data = @fread($client['stream'], 262144);
+
+        # TLS: первая запись может быть служебной (пустое чтение), а расшифрованный остаток лежит в буфере OpenSSL,
+        # который select не видит. Поэтому вычитываем до двух пустых чтений подряд.
+        if ($data !== false && $client['kind'] === 'rpc' && $this->main instanceof TcpTransport && $this->main->isTls()) {
+            $empty = $data === '' ? 1 : 0;
+
+            while ($empty < 2 && ($more = @fread($client['stream'], 262144)) !== false) {
+                if ($more === '') {
+                    $empty++;
+
+                    continue;
+                }
+
+                $data .= $more;
+                $empty = 0;
+            }
+        }
 
         if ($data === false || ($data === '' && feof($client['stream']))) {
             $this->close($id);

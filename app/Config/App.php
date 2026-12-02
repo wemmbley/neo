@@ -85,5 +85,7 @@ return [
         \Neo\Foundation\Queue\Facades\Queue::class,
         \Neo\Foundation\Schedule\Facades\Schedule::class,
         \Neo\Network\Broker\Facades\Broker::class,
+        \Neo\Information\Cache\Cache::class,
+        \Neo\Information\Memory\Memory::class,
     ],
 ];

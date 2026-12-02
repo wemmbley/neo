@@ -136,6 +136,15 @@ return [
         'preset_fade' => 'Fade',
     ],
 
+    'gallery' => [
+        'prev' => 'Previous',
+        'next' => 'Next',
+        'close' => 'Close',
+        'counter' => '{i} / {n}',
+        'error' => 'Image failed to load',
+        'viewer' => 'Image viewer',
+    ],
+
     'repeater' => [
         'drag' => 'Drag to reorder',
     ],

@@ -96,6 +96,22 @@ final class MemorySettings
         return filter_var($this->get('fail_silently', true), FILTER_VALIDATE_BOOL);
     }
 
+    /**
+     * Читать из shm напрямую, минуя сокет (быстрее на порядок). Только для демона на этой же машине,
+     * на не-x86 по умолчанию выключено: lock-free чтение опирается на порядок записи x86 (TSO).
+     * `true` включает принудительно.
+     */
+    public function directRead(): bool
+    {
+        $value = $this->get('direct_read', 'auto');
+
+        if ($value === 'auto') {
+            return in_array(strtolower(php_uname('m')), ['x86_64', 'amd64', 'i386', 'i686'], true);
+        }
+
+        return filter_var($value, FILTER_VALIDATE_BOOL);
+    }
+
     // ── Транспорты ─────────────────────────────────────────
 
     /** Имя основного транспорта: unix | tcp. `auto` — unix, а в Windows tcp. */
@@ -125,9 +141,68 @@ final class MemorySettings
                 (string) $this->get('transports.tcp.host', '127.0.0.1'),
                 (int) $this->get('transports.tcp.port', 9510),
                 (string) $this->get('transports.tcp.token', ''),
+                (array) $this->get('transports.tcp.tls', []),
             ),
             default => throw new InvalidArgumentException("Неизвестный транспорт Memory: «{$name}»."),
         };
+    }
+
+    /**
+     * Узлы распределённого кластера: клиент делит ключи между ними консистентным хешированием.
+     * Элемент: строка «host:port» (токен и TLS берутся из transports.tcp) или массив
+     * ['transport' => 'tcp'|'unix', 'host', 'port', 'token', 'tls' => [...], 'path', 'weight'].
+     * Пусто — единственный узел из `transport`.
+     *
+     * @return list<array{0: TransportContract, 1: int}> пары «транспорт, вес»
+     */
+    public function nodes(): array
+    {
+        $raw = $this->get('nodes', []);
+        $raw = is_string($raw) ? array_filter(array_map('trim', explode(',', $raw))) : (array) $raw;
+
+        if ($raw === []) {
+            return [[$this->transport(), 1]];
+        }
+
+        $nodes = [];
+
+        foreach ($raw as $spec) {
+            if (is_string($spec)) {
+                $spec = str_contains($spec, '/') ? ['transport' => 'unix', 'path' => $spec] : ['transport' => 'tcp', 'address' => $spec];
+            }
+
+            if (!is_array($spec)) {
+                throw new InvalidArgumentException('memory.nodes: элемент должен быть строкой «host:port» или массивом.');
+            }
+
+            if (($spec['transport'] ?? 'tcp') === 'unix') {
+                $nodes[] = [new UnixSocketTransport((string) ($spec['path'] ?? $this->socketPath())), max(1, (int) ($spec['weight'] ?? 1))];
+
+                continue;
+            }
+
+            $host = (string) ($spec['host'] ?? $this->get('transports.tcp.host', '127.0.0.1'));
+            $port = (int) ($spec['port'] ?? $this->get('transports.tcp.port', 9510));
+
+            if (isset($spec['address'])) {
+                $address = (string) $spec['address'];
+                $cut = strrpos($address, ':');
+
+                if ($cut !== false) {
+                    $host = trim(substr($address, 0, $cut), '[]');
+                    $port = (int) substr($address, $cut + 1);
+                }
+            }
+
+            $nodes[] = [new TcpTransport(
+                $host,
+                $port,
+                (string) ($spec['token'] ?? $this->get('transports.tcp.token', '')),
+                (array) ($spec['tls'] ?? $this->get('transports.tcp.tls', [])),
+            ), max(1, (int) ($spec['weight'] ?? 1))];
+        }
+
+        return $nodes;
     }
 
     /** Административный HTTP API (выключен по умолчанию). */

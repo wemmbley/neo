@@ -1,10 +1,11 @@
 @extends('admin::Layout')
 
-@if($hasDocs)
-    @section('assets')
-        <script src="{{ resource('JS/wex-doc.min.js') }}"></script>
-    @endsection
-@endif
+@section('assets')
+    @if($hasDocs)
+        <script src="{{ $admin->asset('JS/wex-doc.min.js') }}"></script>
+    @endif
+    <script src="{{ $admin->asset('JS/wex-carousel.min.js') }}"></script>
+@endsection
 
 @section('content')
     <div class="mb-5 flex items-center gap-2 text-sm text-[#52606d]">
@@ -42,15 +43,54 @@
                         @endif
                         @foreach($row['items'] as $item)
                             @if($row['image'])
-                                <a href="{{ $item['url'] }}" target="_blank" rel="noopener"><img src="{{ $item['thumb'] }}" alt="" class="mr-2 mb-2 inline-block max-h-48 rounded border border-[#e5e9f0]"></a>
+                                <img src="{{ $item['thumb'] }}" w-zoom-lightbox w-full="{{ $item['url'] }}" w-gallery="{{ $row['name'] }}" alt="{{ $item['alt'] ?? '' }}" class="mr-2 mb-2 inline-block max-h-48 cursor-zoom-in rounded border border-[#e5e9f0]">
                             @else
                                 <div><a href="{{ $item['url'] }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">{{ $item['name'] }}</a></div>
                             @endif
                         @endforeach
                     @elseif($row['kind'] === 'image' && $row['value'])
-                        <img src="{{ $row['value'] }}" alt="" class="max-h-48 rounded border border-[#e5e9f0]">
+                        <img src="{{ $row['value'] }}" w-zoom-lightbox w-full="{{ $row['value'] }}" alt="" class="max-h-48 cursor-zoom-in rounded border border-[#e5e9f0]">
                     @elseif($row['kind'] === 'link' && $row['value'])
                         <a href="{{ $row['value'] }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">{{ basename((string) $row['value']) }}</a>
+                    @elseif($row['kind'] === 'rows')
+                        @if($row['items'] === [])
+                            —
+                        @else
+                            <div class="overflow-x-auto rounded-lg border border-[#e5e9f0]">
+                                <table class="w-full border-collapse text-left text-sm">
+                                    <thead class="bg-[#f5f7fa] text-xs uppercase tracking-wide text-[#52606d]">
+                                        <tr>
+                                            <th class="w-10 px-3 py-2 font-semibold">#</th>
+                                            @foreach($row['columns'] as $col)
+                                                <th class="px-3 py-2 font-semibold">{{ $col['label'] }}</th>
+                                            @endforeach
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-[#eef1f6]">
+                                        @foreach($row['items'] as $n => $cells)
+                                            <tr>
+                                                <td class="px-3 py-2 text-[#8795a8]">{{ $n + 1 }}</td>
+                                                @foreach($cells as $cell)
+                                                    <td class="px-3 py-2 align-middle">
+                                                        @if($cell['kind'] === 'boolean')
+                                                            <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $cell['value'] ? 'bg-green-100 text-green-800' : 'bg-[#eef1f6] text-[#52606d]' }}">{{ $cell['value'] ? __('admin::ui.common.yes') : __('admin::ui.common.no') }}</span>
+                                                        @elseif($cell['kind'] === 'color' && $cell['value'])
+                                                            <span class="inline-flex items-center gap-2"><i class="inline-block h-4 w-4 rounded border border-[#d5dbe5]" style="background-color: {{ $cell['value'] }}"></i>{{ $cell['value'] }}</span>
+                                                        @elseif($cell['kind'] === 'image' && $cell['value'])
+                                                            <img src="{{ $cell['value'] }}" w-zoom-lightbox w-full="{{ $cell['value'] }}" w-gallery="{{ $row['name'] }}" alt="" class="h-14 w-14 cursor-zoom-in rounded border border-[#e5e9f0] object-cover">
+                                                        @elseif($cell['kind'] === 'link' && $cell['value'])
+                                                            <a href="{{ $cell['value'] }}" target="_blank" rel="noopener" class="text-[#2d7ff9] hover:underline">{{ basename((string) $cell['value']) }}</a>
+                                                        @else
+                                                            {{ $cell['value'] === null || $cell['value'] === '' ? '—' : $cell['value'] }}
+                                                        @endif
+                                                    </td>
+                                                @endforeach
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            </div>
+                        @endif
                     @elseif($row['kind'] === 'doc')
                         <div data-doc="{{ $row['name'] }}"></div>
                     @else

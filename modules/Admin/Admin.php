@@ -131,6 +131,7 @@ final class Admin
             'operators' => __('admin::ui.operators'),
             'actions' => __('admin::ui.actions'),
             'select' => __('admin::ui.select'),
+            'gallery' => __('admin::ui.gallery'),
             'dzFiles' => __('admin::ui.dz_files'),
             'dzEditor' => __('admin::ui.dz_editor'),
         ];

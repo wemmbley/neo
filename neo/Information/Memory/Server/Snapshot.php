@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Memory\Server;
 
+use Neo\Information\Memory\Engine\Structures;
 use Neo\Information\Memory\Engine\TableContract;
 use PDO;
 use Throwable;
@@ -12,6 +13,7 @@ use Throwable;
  * Состояние и журнал демона в локальном sqlite-файле (на случай аварии сервера).
  *
  *   memory_entries(key BLOB PK, value BLOB, expires_at, updated_at)   состояние
+ *   memory_structs(key BLOB PK, type, data BLOB, expires_at, updated_at) хеши, множества, sorted set (целиком)
  *   memory_log(id, at, level, message)                                 журнал событий демона
  *
  * Пишет только демон, одним писателем и пакетно (раз в минуту, одной транзакцией): в снимок попадают
@@ -173,6 +175,140 @@ final class Snapshot
         }
 
         return $restored;
+    }
+
+    /**
+     * Записать изменённые структуры целиком (каждая одной строкой); исчезнувшие удаляются.
+     *
+     * @param array{flushed: bool, keys: list<string>} $dirty
+     */
+    public function writeStructures(Structures $structures, array $dirty, ?int $now = null): int
+    {
+        $pdo = $this->connection();
+
+        if ($pdo === null || (!$dirty['flushed'] && $dirty['keys'] === [])) {
+            return 0;
+        }
+
+        $now ??= time();
+        $rows = 0;
+
+        try {
+            $pdo->beginTransaction();
+
+            if ($dirty['flushed']) {
+                $pdo->exec('DELETE FROM memory_structs');
+            }
+
+            $upsert = $pdo->prepare('INSERT OR REPLACE INTO memory_structs (key, type, data, expires_at, updated_at) VALUES (?, ?, ?, ?, ?)');
+            $delete = $pdo->prepare('DELETE FROM memory_structs WHERE key = ?');
+
+            foreach ($dirty['keys'] as $key) {
+                $export = $structures->export($key);
+
+                if ($export === null) {
+                    $delete->bindValue(1, $key, PDO::PARAM_LOB);
+                    $delete->execute();
+                } else {
+                    $upsert->bindValue(1, $key, PDO::PARAM_LOB);
+                    $upsert->bindValue(2, $export[0]);
+                    $upsert->bindValue(3, serialize($export[1]), PDO::PARAM_LOB);
+                    $upsert->bindValue(4, $export[2], PDO::PARAM_INT);
+                    $upsert->bindValue(5, $now, PDO::PARAM_INT);
+                    $upsert->execute();
+                }
+
+                $rows++;
+            }
+
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $this->fail($e);
+
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            return 0;
+        }
+
+        return $rows;
+    }
+
+    /** Поднять структуры из снимка (просроченные пропускаются). */
+    public function restoreStructures(Structures $structures, ?int $now = null): int
+    {
+        $pdo = $this->connection();
+
+        if ($pdo === null) {
+            return 0;
+        }
+
+        $now ??= time();
+        $restored = 0;
+
+        try {
+            $statement = $pdo->prepare('SELECT key, type, data, expires_at FROM memory_structs WHERE expires_at = 0 OR expires_at > ?');
+            $statement->execute([$now]);
+
+            while (($row = $statement->fetch(PDO::FETCH_NUM)) !== false) {
+                # allowed_classes=false: в снимке только скаляры и массивы, объекты не допускаются.
+                $data = @unserialize((string) $row[2], ['allowed_classes' => false]);
+
+                if (is_array($data)) {
+                    $structures->import((string) $row[0], (string) $row[1], $data, (int) $row[3]);
+                    $restored++;
+                }
+            }
+        } catch (Throwable $e) {
+            $this->fail($e);
+        }
+
+        return $restored;
+    }
+
+    /**
+     * Чистка структур в снимке: просроченные удаляются, старше срока — тоже, если их уже нет в памяти
+     * (живые освежаются при следующем снимке).
+     *
+     * @return int сколько строк удалено
+     */
+    public function cleanupStructures(Structures $structures, int $retentionDays, ?int $now = null): int
+    {
+        $pdo = $this->connection();
+
+        if ($pdo === null) {
+            return 0;
+        }
+
+        $now ??= time();
+        $removed = 0;
+
+        try {
+            $removed += $pdo->exec('DELETE FROM memory_structs WHERE expires_at > 0 AND expires_at <= ' . $now);
+
+            if ($retentionDays > 0) {
+                $statement = $pdo->prepare('SELECT key FROM memory_structs WHERE updated_at < ?');
+                $statement->execute([$now - $retentionDays * 86400]);
+                $delete = $pdo->prepare('DELETE FROM memory_structs WHERE key = ?');
+
+                foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $key) {
+                    if ($structures->has((string) $key)) {
+                        $structures->touch((string) $key);
+
+                        continue;
+                    }
+
+                    $delete->bindValue(1, $key, PDO::PARAM_LOB);
+                    $delete->execute();
+                    $removed++;
+                }
+            }
+        } catch (Throwable $e) {
+            $this->fail($e);
+        }
+
+        return $removed;
     }
 
     public function count(): int
@@ -400,6 +536,7 @@ final class Snapshot
             $pdo->exec('PRAGMA busy_timeout = 2000');
             $pdo->exec('CREATE TABLE IF NOT EXISTS memory_entries (key BLOB PRIMARY KEY, value BLOB NOT NULL, expires_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL) WITHOUT ROWID');
             $pdo->exec('CREATE INDEX IF NOT EXISTS memory_entries_updated ON memory_entries (updated_at)');
+            $pdo->exec('CREATE TABLE IF NOT EXISTS memory_structs (key BLOB PRIMARY KEY, type TEXT NOT NULL, data BLOB NOT NULL, expires_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL) WITHOUT ROWID');
             $pdo->exec('CREATE TABLE IF NOT EXISTS memory_log (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, level TEXT NOT NULL, message TEXT NOT NULL)');
             $pdo->exec('CREATE INDEX IF NOT EXISTS memory_log_at ON memory_log (at)');
 

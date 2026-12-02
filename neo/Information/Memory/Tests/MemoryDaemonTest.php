@@ -298,3 +298,48 @@ test('Prune: просроченные ключи выметаются и по к
 
     ($d->stop)();
 });
+
+test('pipeline: пакет записей одним кругом, результаты по порядку, 1000 команд подряд', function () {
+    if (memory_skip()) {
+        expect(true)->toBeTrue();
+
+        return;
+    }
+
+    $d = memory_daemon();
+    $m = $d->manager;
+
+    $results = $m->pipeline(function ($p) {
+        $p->put('a', 1)->put('b', ['x' => 1], 60)->add('a', 2)->increment('hits')->increment('hits', 4)
+            ->delete('b', 'нет')->put('gone', 'x', -1)->expire('a', 100);
+    });
+
+    expect($results)->toBe([true, true, false, 1, 5, 1, true, true]);
+    expect($m->get('a'))->toBe(1);
+    expect($m->get('hits'))->toBe(5);
+    expect($m->has('b'))->toBeFalse();
+    expect($m->ttl('a'))->toBeGreaterThan(90);
+
+    $big = $m->pipeline(function ($p) {
+        for ($i = 0; $i < 1000; $i++) {
+            $p->put("p{$i}", str_repeat('z', 300));
+        }
+    });
+
+    expect($big)->toHaveCount(1000);
+    expect(count($m->keys('p')))->toBe(1000);
+    expect($m->pipeline(fn () => null))->toBe([]);
+
+    $m->put('text', 'abc');
+    $threw = false;
+
+    try {
+        $m->pipeline(fn ($p) => $p->put('ok', 1)->increment('text'));
+    } catch (Throwable) {
+        $threw = true;
+    }
+
+    expect($m->get('ok'))->toBe(1);
+
+    ($d->stop)();
+});

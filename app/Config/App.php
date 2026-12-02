@@ -57,6 +57,14 @@ return [
         \Neo\Security\AuthServiceProvider::class,
         \Modules\Admin\AdminServiceProvider::class,
         \Neo\Network\UDP\Server\Monitor\MonitorServiceProvider::class,
+
+        # Коммуникации: брокер → очередь → почта → уведомления → планировщик (порядок важен).
+        \Neo\Network\Broker\BrokerServiceProvider::class,
+        \Neo\Foundation\Queue\QueueServiceProvider::class,
+        \Neo\Communication\Mail\MailServiceProvider::class,
+        \Neo\Communication\Notification\NotificationServiceProvider::class,
+        \Neo\Foundation\Schedule\ScheduleServiceProvider::class,
+
 //        \Neo\Diagnostic\Benchmark\BenchmarkServiceProvider::class,
         \App\Providers\AppServiceProvider::class,
     ],
@@ -72,5 +80,10 @@ return [
         \Neo\Network\Http\Facades\Redirect::class,
         \Neo\Network\Http\Facades\Response::class,
         \Neo\Network\Http\Client\Facades\Http::class,
+        \Neo\Communication\Mail\Facades\Mail::class,
+        \Neo\Communication\Notification\Facades\Notification::class,
+        \Neo\Foundation\Queue\Facades\Queue::class,
+        \Neo\Foundation\Schedule\Facades\Schedule::class,
+        \Neo\Network\Broker\Facades\Broker::class,
     ],
 ];

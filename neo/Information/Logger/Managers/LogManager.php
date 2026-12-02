@@ -15,6 +15,7 @@ use Neo\Information\Logger\Drivers\DisableReportingReportDriver;
 use Neo\Information\Logger\Drivers\MonthlyReportDriver;
 use Neo\Information\Logger\Drivers\SingleReportDriver;
 use Neo\Information\Logger\Drivers\StackReportDriver;
+use Neo\Information\Logger\Drivers\TelegramReportDriver;
 use Neo\Information\Logger\Transfers\LoggerTransfer;
 use Throwable;
 
@@ -36,7 +37,7 @@ use Throwable;
  *   ],
  *   'channels' => [
  *       'file'     => ['channel' => 'file', 'driver' => 'daily'],
- *       'telegram' => ['channel' => 'telegram', 'token' => '...', 'chat_id' => '...'],
+ *       'telegram' => ['channel' => 'telegram', 'enabled' => true, 'token' => '...', 'chat_id' => '...'],
  *   ],
  */
 class LogManager implements ReportDriverContract
@@ -105,6 +106,7 @@ class LogManager implements ReportDriverContract
 
         return match ($type) {
             'stack'    => $this->buildStack($config),
+            'telegram' => new TelegramReportDriver($config),
             'disabled' => new DisableReportingReportDriver($config),
             default    => throw new InvalidArgumentException("Unsupported log driver type: {$type}"),
         };
@@ -168,6 +170,13 @@ class LogManager implements ReportDriverContract
     public function report(Throwable $exception, ?array $channels = null): void
     {
         foreach ($channels ?? array_keys($this->config->channels) as $name) {
+            # Канал с 'enabled' => false (например LOG_TELEGRAM_ENABLED=false) молча пропускается.
+            $settings = $this->config->channels[$name] ?? null;
+
+            if (is_array($settings) && array_key_exists('enabled', $settings) && !filter_var($settings['enabled'], FILTER_VALIDATE_BOOL)) {
+                continue;
+            }
+
             try {
                 $this->channel($name)->send($exception);
             } catch (Throwable) {
@@ -284,7 +293,7 @@ class LogManager implements ReportDriverContract
 
         return match ($type) {
             'file'     => new FileReportChannel($this->driver($config['driver'] ?? null), $config),
-            'telegram' => new TelegramReportChannel($config),
+            'telegram' => new TelegramReportChannel($config + ['name' => $name]),
             default    => throw new InvalidArgumentException("Unsupported log channel type: {$type}"),
         };
     }

@@ -163,7 +163,7 @@ final class Admin
     /**
      * Верхняя панель (данные для Menu/Toolbar): ссылка на сайт, свои ссылки слева и справа (admin.toolbar).
      *
-     * @return array{site: ?array<string, string>, links: list<array<string, string>>, right: list<array<string, string>>}
+     * @return array{add: list<array<string, string>>, site: ?array<string, string>, links: list<array<string, string>>, right: list<array<string, string>>}
      */
     public function toolbar(): array
     {
@@ -183,7 +183,11 @@ final class Admin
 
         $site = $config['site'] ?? ['label' => 'admin::ui.toolbar.site', 'url' => '/', 'icon' => 'fa-solid fa-arrow-up-right-from-square', 'target' => '_blank'];
 
+        # Выпадающий список «Добавить» (admin.toolbar.add): элементы ['label', 'url', 'icon']. Модули дописывают сюда свои пункты.
+        $add = array_values(array_filter(array_map($link, (array) ($config['add'] ?? []))));
+
         return [
+            'add' => $add,
             'site' => $site === false ? null : $link($site),
             'links' => array_values(array_filter(array_map($link, (array) ($config['links'] ?? [])))),
             'right' => array_values(array_filter(array_map($link, (array) ($config['right'] ?? [])))),

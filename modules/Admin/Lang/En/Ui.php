@@ -42,6 +42,7 @@ return [
     'notifications' => ['title' => 'Notifications', 'empty' => 'No notifications', 'read_all' => 'Mark all as read'],
     'language' => 'Language',
     'toolbar' => [
+        'add' => 'Add',
         'site' => 'Back to site',
         'logout' => 'Log out',
     ],

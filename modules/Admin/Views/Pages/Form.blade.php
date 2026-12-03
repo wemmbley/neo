@@ -14,7 +14,7 @@
     </div>
 
     <template id="app">
-        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" w-on="submit:submitForm" class="max-w-4xl">
+        <form method="POST" action="{{ $action }}" enctype="multipart/form-data" w-on="submit:submitForm" class="{{ $sidebar === null ? 'max-w-4xl' : 'max-w-7xl' }}">
             @csrf
             @if(!$creating)
                 @method('PUT')
@@ -24,11 +24,24 @@
                 <h1 class="text-2xl font-semibold">{{ $title }}</h1>
                 <div class="flex items-center gap-2 text-sm">
                     <a href="{{ $cancel }}" class="rounded-md border border-[#d5dbe5] bg-white px-4 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]">{{ __('admin::ui.common.cancel') }}</a>
-                    <button type="submit" class="rounded-md bg-[#2d7ff9] px-5 py-1.5 font-medium text-white transition hover:bg-[#1f6ee6]">{{ __('admin::ui.common.save') }}</button>
+                    @if($actions === [])
+                        <button type="submit" class="rounded-md bg-[#2d7ff9] px-5 py-1.5 font-medium text-white transition hover:bg-[#1f6ee6]">{{ __('admin::ui.common.save') }}</button>
+                    @else
+                        @foreach($actions as $button)
+                            <button type="submit" name="_action" value="{{ $button['value'] }}" class="rounded-md px-5 py-1.5 font-medium transition {{ !empty($button['primary']) ? 'bg-[#2d7ff9] text-white hover:bg-[#1f6ee6]' : 'border border-[#d5dbe5] bg-white text-[#1d2733] hover:bg-[#f5f7fa]' }} {{ $button['class'] ?? '' }}">{{ \Modules\Admin\UI::text((string) $button['label']) }}</button>
+                        @endforeach
+                    @endif
                 </div>
             </div>
 
-            {!! $body !!}
+            @if($sidebar === null)
+                {!! $body !!}
+            @else
+                <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                    <div class="min-w-0">{!! $body !!}</div>
+                    <aside class="space-y-4 lg:sticky lg:top-16">{!! $sidebar !!}</aside>
+                </div>
+            @endif
         </form>
     </template>
 @endsection

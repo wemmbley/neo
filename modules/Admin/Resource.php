@@ -97,6 +97,36 @@ abstract class Resource
         return static::query()->count();
     }
 
+    /**
+     * Правая колонка формы создания/редактирования (готовый HTML: сайдбар с мета-данными, SEO-оценкой и т.п.).
+     * null — сайдбара нет, форма занимает обычную ширину. $mode: 'create' | 'edit'.
+     */
+    public function sidebar(?Model $record, string $mode): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Кнопки отправки формы вместо единственной «Сохранить». Каждая: ['label' => текст или ключ перевода,
+     * 'value' => что придёт в $action метода afterSave(), 'class' => доп. классы, 'primary' => bool].
+     * Пустой список — одна кнопка «Сохранить».
+     *
+     * @return list<array{label: string, value: string, class?: string, primary?: bool}>
+     */
+    public function formActions(?Model $record, string $mode): array
+    {
+        return [];
+    }
+
+    /**
+     * Сразу после записи модели и её связей. $action — value нажатой кнопки из formActions() ('' у кнопки по умолчанию).
+     * Верните Response (redirect(...)), чтобы заменить переход после сохранения; null — стандартный редирект на просмотр записи.
+     */
+    public function afterSave(\Neo\Network\Http\Request $request, Model $model, bool $creating, string $action): mixed
+    {
+        return null;
+    }
+
     /** @return list<Action> */
     public function actions(): array
     {

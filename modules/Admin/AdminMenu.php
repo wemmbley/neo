@@ -33,10 +33,37 @@ class AdminMenu
     /** @var array<string, array{label: string, plural: string}>|null ресурс => названия (из fluent-цепочки) */
     private static ?array $meta = null;
 
+    /** @var list<\Closure(): list<MenuSection>> отсеки, которые добавляют модули (CMS и др.) */
+    private static array $extensions = [];
+
     /** @return list<MenuSection> */
     public function sections(): array
     {
         return [];
+    }
+
+    /**
+     * Модуль добавляет в меню свои отсеки, не трогая класс меню приложения. Отсеки идут после отсеков приложения.
+     * Ресурсы из добавленных отсеков перестают попадать в безымянный отсек «auto».
+     *
+     * @param \Closure(): list<MenuSection> $sections
+     */
+    public static function extend(\Closure $sections): void
+    {
+        self::$extensions[] = $sections;
+        self::$meta = null;
+    }
+
+    /** Отсеки приложения + отсеки модулей. @return list<MenuSection> */
+    public static function allSections(): array
+    {
+        $all = self::current()->sections();
+
+        foreach (self::$extensions as $extension) {
+            array_push($all, ...$extension());
+        }
+
+        return $all;
     }
 
     /** Меню приложения (класс из config admin.menu.class или пустое). */
@@ -66,7 +93,7 @@ class AdminMenu
                 }
             };
 
-            foreach (self::current()->sections() as $section) {
+            foreach (self::allSections() as $section) {
                 $walk($section->nodes());
             }
         }
@@ -78,6 +105,7 @@ class AdminMenu
     {
         self::$instances = [];
         self::$meta = null;
+        self::$extensions = [];
     }
 
     /**
@@ -109,7 +137,7 @@ class AdminMenu
             ]]];
         }
 
-        foreach (self::current()->sections() as $section) {
+        foreach (self::allSections() as $section) {
             $items = self::nodes($section->nodes(), $ctx);
 
             if ($items !== []) {

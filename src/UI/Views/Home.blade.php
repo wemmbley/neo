@@ -31,7 +31,7 @@
     <!-- Левая часть: логотип + документация + ссылки -->
     <div class="flex items-center gap-8">
         <a href="/" class="transition-transform duration-300 hover:scale-105">
-            <img class="max-h-10 drop-shadow-[0_0_12px_rgba(255,95,168,0.55)]" src="{{ resource('Images/Neo.png') }}" alt="logotype of neo">
+            <img class="max-h-10 drop-shadow-[0_0_12px_rgba(255,95,168,0.55)]" src="{{ resource('Images/Neo.webp') }}" alt="logotype of neo">
         </a>
 
         <ul class="flex items-center gap-8 text-[14px] font-medium tracking-wide">

@@ -31,7 +31,7 @@ return [
 
     'authorization' => [
         # Роль, которой разрешено ВСЁ (Gate::before). null: выключено.
-        'super_admin_role' => null,
+        'super_admin_role' => 'root',
 
         # Роль для middleware `admin`.
         'admin_role' => 'admin',

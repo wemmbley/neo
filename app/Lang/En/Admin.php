@@ -6,6 +6,7 @@ return [
         'protection' => 'Security',
     ],
     'users' => [
+        'email_changed' => 'Email changed. Please sign in again with the new address.',
         'label' => 'User',
         'plural' => 'Users',
         'account' => 'Account',

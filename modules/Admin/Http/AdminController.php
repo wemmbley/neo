@@ -735,6 +735,8 @@ final class AdminController
             'body' => $body,
             'assets' => $assets,
             'state' => json_encode($state, self::JSON),
+            'sidebar' => $res->sidebar($record, $creating ? 'create' : 'edit'),
+            'actions' => $res->formActions($record, $creating ? 'create' : 'edit'),
             'hasEditor' => in_array('wex-editor', $assets, true),
             'docFields' => json_encode(array_values(array_map(static fn (Field $f) => $f->name, array_filter($leaves, static fn (Field $f) => $f instanceof Wysiwyg))), self::JSON),
             'files' => $files,
@@ -907,6 +909,12 @@ final class AdminController
         # Запись прошла: поля убирают за собой то, что заменено (файлы на диске).
         foreach ($fields as $field) {
             array_key_exists($field->name, $assign) && !empty($before[$field->name]) && $field->cleanup($before[$field->name], $assign[$field->name]);
+        }
+
+        $custom = $res->afterSave($request, $model, $creating, (string) $request->input('_action', ''));
+
+        if ($custom !== null) {
+            return $custom;
         }
 
         return redirect($admin->url($slug . '/' . $model->getKey()))

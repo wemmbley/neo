@@ -43,6 +43,10 @@ final class UserPolicy extends Policy
 
     public function update(User $user, User $target): bool|AuthorizationResponse
     {
+        if ($user->id !== $target->id && $target->isSuperAdmin() && !$user->isSuperAdmin()) {
+            return $this->deny('Нельзя редактировать root.');
+        }
+
         return $user->id === $target->id || $user->hasPermissionTo('user.update')
             ? true
             : $this->deny('Нельзя редактировать чужой профиль.');
@@ -52,6 +56,10 @@ final class UserPolicy extends Policy
     {
         if ($user->id === $target->id) {
             return $this->deny('Нельзя удалить самого себя.');
+        }
+
+        if ($target->isSuperAdmin() && !$user->isSuperAdmin()) {
+            return $this->deny('Нельзя удалить root.');
         }
 
         return $user->hasPermissionTo('user.delete');

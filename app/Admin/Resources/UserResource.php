@@ -23,6 +23,45 @@ class UserResource extends Resource
 {
     public static ?string $model = User::class;
 
+    /** Менял ли пользователь свой email в этом запросе (выставляет filling(), читает afterSave()). */
+    private bool $ownEmailChanged = false;
+
+    /**
+     * Свой email поменялся: старые сессии и токен недействительны. Запоминаем факт, а токен и выход делает afterSave().
+     */
+    public function filling(\Neo\Network\Http\Request $request, ?\Neo\Information\Persistence\ORM\Model $record, array $assign): array
+    {
+        $viewer = $request->user(config('admin.guard'));
+
+        $this->ownEmailChanged = $record !== null
+            && $viewer !== null
+            && (string) $viewer->getKey() === (string) $record->getKey()
+            && isset($assign['email'])
+            && strtolower((string) $assign['email']) !== strtolower((string) $record->getAttribute('email'));
+
+        return $assign;
+    }
+
+    /**
+     * После смены собственного email обновляем remember_token, закрываем сессию и отправляем на вход:
+     * человек входит уже с новым адресом, а чужие выданные ему ранее токены перестают работать.
+     */
+    public function afterSave(\Neo\Network\Http\Request $request, \Neo\Information\Persistence\ORM\Model $model, bool $creating, string $action): mixed
+    {
+        if (!$this->ownEmailChanged) {
+            return null;
+        }
+
+        $this->ownEmailChanged = false;
+
+        $model->forceFill(['remember_token' => \Neo\Information\Structures\Str::random(60)])->save();
+
+        auth(config('admin.guard'))->logout();
+        $request->session()->invalidate();
+
+        return redirect('/' . trim((string) config('admin.url', 'admin'), '/') . '/login')
+            ->with('admin_flash', ['type' => 'success', 'text' => __('admin.users.email_changed')]);
+    }
 
     public function fields(ResourceRequest $request): array
     {
@@ -58,25 +97,44 @@ class UserResource extends Resource
     {
         $viewer = $request->user();
 
-        if ($viewer === null || !$viewer->hasPermissionTo('user.permissions')) {
+        if ($viewer === null) {
             return [];
         }
 
-        return [
-            Panel::make('admin.users.access', [
-                Select::make('admin.users.roles', 'roles')->relation(Role::class, 'name')->multiple()
-                    ->help('admin.users.roles_help')
-                    ->loadUsing(fn (User $user): array => self::ids(Role::class, $user->getRoleNames()))
-                    ->saveUsing(fn (User $user, array $ids) => $user->syncRoles(...array_map('intval', $ids)))
-                    ->hideFromIndex(),
+        $panel = [];
 
-                Select::make('admin.users.permissions', 'permissions')->relation(Permission::class, 'name')->dual()
-                    ->help('admin.users.permissions_help')
-                    ->loadUsing(fn (User $user): array => self::ids(Permission::class, $user->getDirectPermissionNames()))
-                    ->saveUsing(fn (User $user, array $ids) => $user->syncPermissions(...array_map('intval', $ids)))
-                    ->hideFromIndex(),
-            ]),
-        ];
+        # Роли выдаёт тот, у кого есть role.assign; точечные права, только user.permissions (root).
+        if ($viewer->hasPermissionTo('role.assign') || $viewer->hasPermissionTo('user.permissions')) {
+            $panel[] = Select::make('admin.users.roles', 'roles')->relation(Role::class, 'name')->multiple()
+                ->help('admin.users.roles_help')
+                ->loadUsing(fn (User $user): array => self::ids(Role::class, $user->getRoleNames()))
+                ->saveUsing(function (User $user, array $ids) use ($viewer): void {
+                    $ids = array_map('intval', $ids);
+
+                    # Без user.permissions роль root нельзя ни выдать, ни снять: иначе админ сделает root себя.
+                    if (!$viewer->hasPermissionTo('user.permissions')) {
+                        $root = Role::findByName('root');
+
+                        if ($root !== null) {
+                            $ids = array_values(array_diff($ids, [(int) $root->getKey()]));
+                            in_array('root', $user->getRoleNames(), true) && $ids[] = (int) $root->getKey();
+                        }
+                    }
+
+                    $user->syncRoles(...$ids);
+                })
+                ->hideFromIndex();
+        }
+
+        if ($viewer->hasPermissionTo('user.permissions')) {
+            $panel[] = Select::make('admin.users.permissions', 'permissions')->relation(Permission::class, 'name')->dual()
+                ->help('admin.users.permissions_help')
+                ->loadUsing(fn (User $user): array => self::ids(Permission::class, $user->getDirectPermissionNames()))
+                ->saveUsing(fn (User $user, array $ids) => $user->syncPermissions(...array_map('intval', $ids)))
+                ->hideFromIndex();
+        }
+
+        return $panel === [] ? [] : [Panel::make('admin.users.access', $panel)];
     }
 
     /**

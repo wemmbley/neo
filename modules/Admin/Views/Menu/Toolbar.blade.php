@@ -9,7 +9,23 @@
             {{ $admin->title() }}
         </a>
 
-        @if($bar['site'] || $bar['links'])
+        @if($bar['add'])
+            <details class="admin-tb-add relative">
+                <summary class="admin-tb-link cursor-pointer list-none">
+                    <i class="fa-solid fa-plus text-xs"></i>{{ __('admin::ui.toolbar.add') }}<i class="fa-solid fa-chevron-down text-[9px]"></i>
+                </summary>
+                <div class="absolute left-0 top-full z-50 mt-1 min-w-[10rem] overflow-hidden rounded-md bg-white py-1 text-[#1d2733] shadow-lg">
+                    @foreach($bar['add'] as $item)
+                        <a href="{{ $item['url'] }}" class="flex items-center gap-2 px-3 py-1.5 hover:bg-[#f5f7fa]">
+                            @if($item['icon'])<i class="{{ $item['icon'] }} w-4 text-center text-xs text-[#52606d]"></i>@endif
+                            {{ $item['label'] }}
+                        </a>
+                    @endforeach
+                </div>
+            </details>
+        @endif
+
+        @if($bar['site'] || $bar['links'] || $bar['add'])
             <span class="mx-1 h-5 w-px bg-white/15"></span>
         @endif
 

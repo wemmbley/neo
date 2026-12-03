@@ -15,6 +15,19 @@ final class Registry
     /** @var array<string, class-string<Resource>>|null slug => класс */
     private ?array $resources = null;
 
+    /** @var array<string, string> дополнительные источники: каталог => пространство имён (подключаются модулями) */
+    private array $sources = [];
+
+    /**
+     * Подключает ещё одну папку с `*Resource.php`. Так модуль (например CMS) отдаёт админке свои ресурсы,
+     * не зная ничего о приложении. Ресурсы приложения (`admin.path`) при совпадении slug сильнее.
+     */
+    public function addSource(string $directory, string $namespace): void
+    {
+        $this->sources[rtrim($directory, '/\\')] = rtrim($namespace, '\\');
+        $this->resources = null;
+    }
+
     /** @return array<string, class-string<Resource>> */
     public function resources(): array
     {
@@ -22,18 +35,24 @@ final class Registry
             return $this->resources;
         }
 
-        $dir = (string) config('admin.path');
-        $namespace = rtrim((string) config('admin.namespace'), '\\');
         $found = [];
 
-        foreach (glob(rtrim($dir, '/\\') . '/*Resource.php') ?: [] as $file) {
-            $class = $namespace . '\\' . basename($file, '.php');
+        # Сначала модули, затем приложение: одноимённый ресурс приложения заменяет модульный.
+        $app = rtrim((string) config('admin.path'), '/\\');
+        $sources = $this->sources;
+        unset($sources[$app]);
+        $sources[$app] = rtrim((string) config('admin.namespace'), '\\');
 
-            if (!class_exists($class) || !is_subclass_of($class, Resource::class) || (new ReflectionClass($class))->isAbstract()) {
-                continue;
+        foreach ($sources as $dir => $namespace) {
+            foreach (glob($dir . '/*Resource.php') ?: [] as $file) {
+                $class = $namespace . '\\' . basename($file, '.php');
+
+                if (!class_exists($class) || !is_subclass_of($class, Resource::class) || (new ReflectionClass($class))->isAbstract()) {
+                    continue;
+                }
+
+                $found[$class::slug()] = $class;
             }
-
-            $found[$class::slug()] = $class;
         }
 
         uasort($found, static fn (string $a, string $b): int => [$a::$order, $a::pluralLabel()] <=> [$b::$order, $b::pluralLabel()]);

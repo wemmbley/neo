@@ -22,7 +22,7 @@ class DatabaseSeeder extends Seeder
 
         $user->trashed() && $user->restore();
 
-        $user->assignRole('admin');
+        $user->assignRole('root');
 
         User::factory(10)->create();
     }

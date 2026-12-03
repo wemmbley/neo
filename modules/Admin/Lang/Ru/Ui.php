@@ -42,6 +42,7 @@ return [
     'notifications' => ['title' => 'Уведомления', 'empty' => 'Уведомлений нет', 'read_all' => 'Прочитать все'],
     'language' => 'Язык',
     'toolbar' => [
+        'add' => 'Добавить',
         'site' => 'На сайт',
         'logout' => 'Выйти',
     ],

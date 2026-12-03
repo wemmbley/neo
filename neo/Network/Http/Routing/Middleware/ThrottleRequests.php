@@ -44,7 +44,7 @@ class ThrottleRequests
             foreach (is_array($result) ? $result : [$result] as $limit) {
                 if ($limit instanceof Limit && !$limit->isUnlimited()) {
                     $key = $limit->key !== '' ? $limit->key : (string) $request->ip();
-                    $limits[] = [md5($maxAttempts . $key), $limit->maxAttempts, $limit->decaySeconds, $limit->responseCallback];
+                    $limits[] = [md5($maxAttempts . '|' . $limit->maxAttempts . '|' . $limit->decaySeconds . '|' . $key), $limit->maxAttempts, $limit->decaySeconds, $limit->responseCallback];
                 }
             }
 
@@ -115,6 +115,7 @@ class ThrottleRequests
             ? 'user:' . $user->getAuthIdentifier()
             : 'ip:' . $request->ip();
 
-        return sha1(implode('|', [$request->getHost(), $request->route()?->uri() ?? $request->path(), $who]));
+        # Host в ключ не входит: его присылает клиент, и подбором поддоменов можно получить свежий счётчик на каждый запрос.
+        return sha1(implode('|', [$request->route()?->uri() ?? $request->path(), $who]));
     }
 }

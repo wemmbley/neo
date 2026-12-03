@@ -10,6 +10,8 @@ use Neo\Network\Http\FileResponse;
 use Neo\Network\Http\HttpKernel;
 use Neo\Network\Http\Request;
 use Neo\Network\Http\Response;
+use Neo\Security\Ddos\Gate;
+use Neo\Security\Ddos\GateRequest;
 use Throwable;
 
 /**
@@ -33,6 +35,7 @@ final class KernelHandler
         private readonly ?StaticFiles $static = null,
         private readonly string $host = '127.0.0.1',
         private readonly int $port = 8000,
+        private readonly ?Gate $gate = null,
     ) {}
 
     /** @param Closure(Throwable): void $callback */
@@ -42,6 +45,86 @@ final class KernelHandler
     }
 
     public function __invoke(ParsedRequest $parsed, Connection $connection): void
+    {
+        # Защита от DDoS стоит первой: и статика, и приложение дальше только для тех, кого пропустил гейт.
+        $gateRequest = null;
+
+        if ($this->gate !== null) {
+            try {
+                $gateRequest = new GateRequest(
+                    $parsed->method,
+                    $parsed->path,
+                    $parsed->query,
+                    $connection->remoteAddress,
+                    $parsed->headers,
+                    self::cookies($parsed->headers['cookie'] ?? ''),
+                    self::form($parsed),
+                );
+                $answer = $this->gate->handle($gateRequest);
+            } catch (Throwable $e) {
+                $answer = null;
+                $gateRequest = null;
+
+                if ($this->onError !== null) {
+                    ($this->onError)($e);
+                }
+            }
+
+            if ($answer !== null) {
+                $connection->respond($answer->status, $answer->allHeaders(), $answer->body);
+
+                return;
+            }
+        }
+
+        $began = microtime(true);
+
+        try {
+            $this->process($parsed, $connection);
+        } finally {
+            if ($gateRequest !== null) {
+                try {
+                    $this->gate?->finish($gateRequest, (microtime(true) - $began) * 1000);
+                } catch (Throwable) {
+                }
+            }
+        }
+    }
+
+    /** @return array<string, string> */
+    private static function cookies(string $header): array
+    {
+        $cookies = [];
+
+        foreach (explode(';', $header) as $pair) {
+            $eq = strpos($pair, '=');
+
+            if ($eq !== false) {
+                $name = trim(substr($pair, 0, $eq));
+
+                if ($name !== '' && !isset($cookies[$name])) {
+                    $cookies[$name] = urldecode(trim(substr($pair, $eq + 1), " \t\""));
+                }
+            }
+        }
+
+        return $cookies;
+    }
+
+    /** Поля формы нужны гейту только для ответа на капчу. @return array<string, string> */
+    private static function form(ParsedRequest $parsed): array
+    {
+        if ($parsed->method !== 'POST' || strlen($parsed->body) > 4096
+            || !str_starts_with(strtolower($parsed->headers['content-type'] ?? ''), 'application/x-www-form-urlencoded')) {
+            return [];
+        }
+
+        parse_str($parsed->body, $post);
+
+        return array_filter($post, 'is_string');
+    }
+
+    private function process(ParsedRequest $parsed, Connection $connection): void
     {
         if ($this->static?->serve($parsed, $connection)) {
             return;
@@ -62,7 +145,10 @@ final class KernelHandler
                 ($this->onError)($e);
             }
 
-            if (!$connection->hasResponded()) {
+            if ($connection->isStreaming()) {
+                # Поток уже начат: 500 не отправить, а без закрытия соединение зависло бы навсегда.
+                $connection->close();
+            } elseif (!$connection->hasResponded()) {
                 $connection->respond(500, ['Content-Type' => 'text/plain; charset=utf-8'], "500 Server Error\n");
             }
         } finally {
@@ -192,7 +278,10 @@ final class KernelHandler
             }
 
             $response->streamTo(static function (string $chunk) use ($connection): void {
-                $connection->writeChunkBlocking($chunk);
+                # Клиент ушёл или завис: бесконечный поток обязан остановиться, иначе воркер занят навсегда.
+                if (!$connection->writeChunkBlocking($chunk)) {
+                    throw new \RuntimeException('Клиент закрыл соединение во время потока.');
+                }
             });
 
             $connection->end();

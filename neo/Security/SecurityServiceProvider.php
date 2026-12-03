@@ -11,6 +11,8 @@ use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Session\SessionManager;
 use Neo\Security\Crypt\CryptManager;
 use Neo\Security\Csrf\CsrfTokenManager;
+use Neo\Security\Ddos\Console\DdosModeCommand;
+use Neo\Security\Ddos\Console\DdosSecretCommand;
 use Neo\Security\Headers\CspNonce;
 use Neo\Security\RateLimiter\RateLimiter;
 
@@ -34,5 +36,7 @@ final class SecurityServiceProvider extends ServiceProvider
         $this->singleton(CspNonce::class, static fn (ServiceContainer $c): CspNonce => new CspNonce(
             $c->make(RequestContextContract::class),
         ));
+
+        $this->commands([DdosModeCommand::class, DdosSecretCommand::class]);
     }
 }

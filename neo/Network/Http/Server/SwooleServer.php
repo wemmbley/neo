@@ -14,6 +14,9 @@ use Neo\Network\Http\FileResponse;
 use Neo\Network\Http\HttpKernel;
 use Neo\Network\Http\Request;
 use Neo\Network\Http\Response;
+use Neo\Security\Ddos\Gate;
+use Neo\Security\Ddos\GateRequest;
+use Neo\Security\Ddos\GateResponse;
 use RuntimeException;
 use Throwable;
 
@@ -58,6 +61,7 @@ final class SwooleServer implements ServerContract
         private readonly HttpKernel $http,
         private readonly array $options = [],
         private readonly ?Lifecycle $lifecycle = null,
+        private readonly ?Gate $gate = null,
     ) {}
 
     public function start(): void
@@ -213,8 +217,86 @@ final class SwooleServer implements ServerContract
         }
     }
 
+    /**
+     * Гейт защиты от DDoS: до фреймворка и до какой-либо работы с приложением. Если он ответил сам
+     * (капча, редирект, 403), запрос закончен. Сбой гейта не должен ронять сайт: тогда пропускаем.
+     *
+     * @return array{0: bool, 1: ?GateRequest} [запрос уже обслужен, запрос гейта для finish()]
+     */
+    private function guard(object $in, object $out, bool $ssl): array
+    {
+        if ($this->gate === null) {
+            return [false, null];
+        }
+
+        try {
+            $request = self::gateRequest($in, $ssl);
+            $response = $this->gate->handle($request);
+        } catch (Throwable $e) {
+            error_log('[swoole] ddos gate: ' . $e::class . ': ' . $e->getMessage());
+
+            return [false, null];
+        }
+
+        if ($response === null) {
+            return [false, $request];
+        }
+
+        if ($out->isWritable()) {
+            $this->emitGate($response, $out);
+        }
+
+        return [true, null];
+    }
+
+    public static function gateRequest(object $in, bool $ssl): GateRequest
+    {
+        $server = (array) $in->server;
+        $headers = [];
+
+        foreach ((array) $in->header as $name => $value) {
+            # Заголовки с «_» в имени подменяют X-Forwarded-* после перевода «-» в «_»: не доверяем им.
+            if (is_string($value) && !str_contains((string) $name, '_')) {
+                $headers[strtolower((string) $name)] = $value;
+            }
+        }
+
+        return new GateRequest(
+            strtoupper((string) ($server['request_method'] ?? 'GET')),
+            (string) (parse_url((string) ($server['request_uri'] ?? '/'), PHP_URL_PATH) ?: '/'),
+            (string) ($server['query_string'] ?? ''),
+            (string) ($server['remote_addr'] ?? ''),
+            $headers,
+            array_filter((array) ($in->cookie ?? []), 'is_string'),
+            array_filter((array) ($in->post ?? []), 'is_string'),
+            $ssl,
+        );
+    }
+
+    private function emitGate(GateResponse $response, object $out): void
+    {
+        $out->status($response->status);
+
+        foreach ($response->headers as $name => $value) {
+            $out->header($name, $value);
+        }
+
+        foreach ($response->cookies as $c) {
+            $out->rawCookie($c['name'], rawurlencode($c['value']), $c['expires'], '/', '', $c['secure'], true, 'Lax');
+        }
+
+        $out->end($response->body);
+    }
+
     private function handle(object $swooleRequest, object $swooleResponse, bool $ssl): void
     {
+        [$served, $gateRequest] = $this->guard($swooleRequest, $swooleResponse, $ssl);
+
+        if ($served) {
+            return;
+        }
+
+        $began = microtime(true);
         $started = false;
         $timedOut = false;
         $timer = 0;
@@ -269,6 +351,14 @@ final class SwooleServer implements ServerContract
                 SwooleApi::clearTimer($timer);
             }
 
+            # Реальная стоимость запроса (время обработки) уточняет оценку детектора.
+            if ($gateRequest !== null) {
+                try {
+                    $this->gate?->finish($gateRequest, (microtime(true) - $began) * 1000);
+                } catch (Throwable) {
+                }
+            }
+
             # Состояние запроса сбрасывается всегда, даже при ошибке.
             $this->lifecycle?->requestEnd();
         }
@@ -305,7 +395,10 @@ final class SwooleServer implements ServerContract
         $server['HTTPS'] = $ssl ? 'on' : 'off';
 
         foreach ((array) $request->header as $name => $value) {
-            $server['HTTP_' . strtoupper(str_replace('-', '_', (string) $name))] = $value;
+            # Имена с «_» игнорируем (как nginx): иначе `X_Forwarded_For` подменил бы `X-Forwarded-For`.
+            if (!str_contains((string) $name, '_')) {
+                $server['HTTP_' . strtoupper(str_replace('-', '_', (string) $name))] = $value;
+            }
         }
 
         $content = (string) ($request->rawContent() ?: '');
@@ -369,7 +462,10 @@ final class SwooleServer implements ServerContract
 
         if ($response->isStreamed()) {
             $response->streamTo(static function (string $chunk) use ($out): void {
-                $out->write($chunk);
+                # write() вернёт false, когда клиент ушёл: иначе корутина бесконечного потока висела бы вечно.
+                if ($out->write($chunk) === false) {
+                    throw new RuntimeException('Клиент закрыл соединение во время потока.');
+                }
             });
             $out->end();
 

@@ -439,18 +439,28 @@ class Request implements RequestContract
             return $remote === '' ? [] : [$remote];
         }
 
-        $forwarded = array_filter(array_map('trim', explode(',', (string) $this->headers->get('X-Forwarded-For'))), static fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false);
-        $chain = [...$forwarded, $remote];
+        # Цепочка от ближайшего к серверу: соединение, затем X-Forwarded-For справа налево. Мусор в записи
+        # (`unknown`, `ip:порт`) обрывает цепочку: всё левее мог написать клиент, ему верить нельзя.
+        $hops = [$remote];
 
-        # Справа налево: отбрасываем доверенные прокси, первый чужой и есть клиент.
+        foreach (array_reverse(array_map('trim', explode(',', (string) $this->headers->get('X-Forwarded-For')))) as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+                break;
+            }
+
+            $hops[] = $ip;
+        }
+
+        # Отбрасываем доверенные прокси, первый чужой и есть клиент.
         $clients = [];
-        foreach (array_reverse($chain) as $ip) {
+        foreach ($hops as $ip) {
             if (!IpMatcher::matches($ip, $this->trustedProxies)) {
                 $clients[] = $ip;
             }
         }
 
-        return $clients === [] ? [$chain[0]] : $clients;
+        # Все доверенные (например, `*`): клиент это то, что дописал ближайший прокси, а не левый край заголовка.
+        return $clients === [] ? [$hops[1] ?? $hops[0]] : $clients;
     }
 
     /** @param list<string> $proxies IP, CIDR или `*` (доверять всем: только если сервер недоступен напрямую) */

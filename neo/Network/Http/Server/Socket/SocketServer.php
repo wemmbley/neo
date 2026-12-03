@@ -41,7 +41,7 @@ final class SocketServer implements ServerContract
 
     /**
      * @param Closure(ParsedRequest, Connection): void $handler
-     * @param array{host?: string, port?: int, max_body?: int, max_connections?: int, keepalive_timeout?: float, header_timeout?: float, backlog?: int, name?: string} $options
+     * @param array{host?: string, port?: int, max_body?: int, max_connections?: int, keepalive_timeout?: float, header_timeout?: float, request_deadline?: float, backlog?: int, name?: string} $options
      */
     public function __construct(
         private readonly StreamLoop $loop,
@@ -55,6 +55,7 @@ final class SocketServer implements ServerContract
             'max_connections' => 1024,
             'keepalive_timeout' => 5.0,
             'header_timeout' => 10.0,
+            'request_deadline' => 60.0,
             'backlog' => 511,
             'name' => 'Neo',
         ];
@@ -253,8 +254,12 @@ final class SocketServer implements ServerContract
             $idle = $now - $connection->lastActivity;
 
             if ($connection->parser->buffered() > 0) {
-                if ($idle > (float) $this->options['header_timeout']) {
-                    $connection->fail(408);
+                # Не только «давно молчит», но и «слишком долго шлёт один запрос» (slowloris: байт раз в 9 секунд).
+                $slow = $now - $connection->pendingSince > (float) $this->options['request_deadline'];
+
+                if ($idle > (float) $this->options['header_timeout'] || $slow) {
+                    # 408 уже поставлен в очередь, а клиент его не читает: закрываем, а не копим ответы.
+                    $connection->hasResponded() ? $connection->close() : $connection->fail(408);
                 }
 
                 continue;

@@ -34,7 +34,9 @@ final class TrustHosts
     private function allowed(string $host, array $patterns): bool
     {
         foreach ($patterns as $pattern) {
-            $pattern = strtolower((string) $pattern);
+            $pattern = (string) $pattern;
+            # Регулярные выражения в нижний регистр не переводим: \S, \D, \W поменяли бы смысл.
+            $pattern = str_starts_with($pattern, '#') ? $pattern : strtolower($pattern);
 
             if (str_starts_with($pattern, '#') && @preg_match($pattern, $host) === 1) {
                 return true;

@@ -15,6 +15,7 @@ use Neo\Network\Http\Server\Socket\ParsedRequest;
 use Neo\Network\Http\Server\Socket\SocketServer;
 use Neo\Network\Http\Server\Socket\StaticFiles;
 use Neo\Network\Http\Server\Socket\WorkerPool;
+use Neo\Security\Ddos\GateFactory;
 use Throwable;
 
 /**
@@ -66,7 +67,15 @@ class ServeCommand extends Command
         # Цикл доступен хукам воркера (Lifecycle): мониторинг копит на его таймерах агрегаты вместо пакета на запрос.
         kernel(ServiceContainer::class)->instance(StreamLoop::class, $loop);
         $static = $this->option('no-static') ? null : new StaticFiles(base_path('public'));
-        $handler = new KernelHandler(kernel(HttpKernel::class), $lifecycle, $static, $host, $port);
+        # Несколько процессов делят счётчики через файлы (DDOS_STORE=auto), один процесс может держать их в памяти.
+        try {
+            $gate = GateFactory::make(base_path());
+        } catch (Throwable $e) {
+            $this->warn('DDoS-гейт выключен: ' . $e->getMessage());
+            $gate = null;
+        }
+
+        $handler = new KernelHandler(kernel(HttpKernel::class), $lifecycle, $static, $host, $port, $gate);
         $quiet = (bool) $this->option('quiet-log');
 
         $handler->onError(static function (Throwable $e): void {

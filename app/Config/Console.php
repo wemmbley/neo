@@ -31,6 +31,7 @@ return [
         #base_path('neo/Network/Http/Tests'),
         #base_path('neo/Network/ResourceAPI/Tests'),
         #base_path('neo/Security/Tests'),
+        #base_path('neo/Security/Ddos/Tests'),
         #base_path('neo/Information/Structures/Tests'),
         #base_path('neo/Foundation/Schedule/Tests'),
         #base_path('neo/Foundation/Queue/Tests'),

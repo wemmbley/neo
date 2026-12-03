@@ -37,6 +37,9 @@ final class Connection
 
     public float $lastActivity;
 
+    /** Когда пришёл первый байт текущего (ещё не разобранного) запроса: для общего срока на запрос. */
+    public float $pendingSince = 0.0;
+
     /** @var list<string|array{fh: resource, left: int}> */
     private array $queue = [];
 
@@ -308,6 +311,11 @@ final class Connection
 
         if ($data !== '') {
             $this->lastActivity = microtime(true);
+
+            if ($this->parser->buffered() === 0) {
+                $this->pendingSince = $this->lastActivity;
+            }
+
             $this->parser->feed($data);
         }
 

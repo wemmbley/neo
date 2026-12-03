@@ -14,6 +14,13 @@ use app\Bootstrap\Bootstrap;
 $root = dirname(__DIR__);
 
 #
+# Защита от DDoS (DDOS_EMERGENCY в .env): гейт стоит ДО фреймворка. При капче или редиректе
+# приложение вообще не загружается. Если защита выключена (none), стоит один быстрый проход.
+#
+require_once $root . DIRECTORY_SEPARATOR . 'neo' . DIRECTORY_SEPARATOR . 'Security' . DIRECTORY_SEPARATOR . 'Ddos' . DIRECTORY_SEPARATOR . 'Standalone.php';
+\Neo\Security\Ddos\Standalone::guard($root);
+
+#
 # Подключаем базовый конфиг бутстрапа.
 #
 $config = require $root . DIRECTORY_SEPARATOR . 'app' . DIRECTORY_SEPARATOR . 'Config' . DIRECTORY_SEPARATOR . 'Bootstrap.php';

@@ -99,6 +99,12 @@ final class HttpParser
                 return 400;
             }
 
+            # Как nginx: заголовки с «_» в имени игнорируем. Иначе `X_Forwarded_For` совпал бы с `X-Forwarded-For` после
+            # перевода имён в HTTP_*, и клиент мог бы подменить свой IP.
+            if (str_contains($line, '_') && str_contains(substr($line, 0, $colon), '_')) {
+                continue;
+            }
+
             $value = trim(substr($line, $colon + 1), " \t");
 
             if (preg_match('/[\x00-\x08\x0A-\x1F\x7F]/', $value) === 1) {
@@ -217,7 +223,12 @@ final class HttpParser
 
                 $trailerEnd = strpos($this->buffer, "\r\n\r\n", $position);
 
-                return $trailerEnd === false ? null : [$body, $trailerEnd + 4];
+                if ($trailerEnd === false) {
+                    # Бесконечные «трейлеры» не должны раздувать буфер.
+                    return strlen($this->buffer) - $position > 8192 ? 400 : null;
+                }
+
+                return [$body, $trailerEnd + 4];
             }
 
             if (strlen($body) + $size > $this->maxBody) {

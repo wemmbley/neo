@@ -57,6 +57,7 @@ return [
         \Neo\Security\AuthServiceProvider::class,
         \Modules\Admin\AdminServiceProvider::class,
         \Neo\Network\UDP\Server\Monitor\MonitorServiceProvider::class,
+        \Modules\Payment\PaymentServiceProvider::class,
 
         # Коммуникации: брокер → очередь → почта → уведомления → планировщик (порядок важен).
         \Neo\Network\Broker\BrokerServiceProvider::class,

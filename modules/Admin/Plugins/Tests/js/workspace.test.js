@@ -1,0 +1,13 @@
+const assert=require('assert');
+const {moveId,compact,nextActive}=require(require('path').join(__dirname,'../../../../../public/Resources/JS/admin-workspace.js'));
+assert.deepStrictEqual(moveId(['a','b','c'],'c','a'),['c','a','b']);
+assert.deepStrictEqual(moveId(['a','b','c'],'a',null),['b','c','a']);
+assert.deepStrictEqual(moveId(['a','b','c'],'a','c'),['b','a','c']);
+assert.deepStrictEqual(moveId(['a','b'],'a','zzz'),['b','a']);
+const st={tabs:[{id:'x',visible:true,widgets:[{id:'k',visible:true},{id:'r',visible:false}]},{id:'y',visible:false,widgets:[]}]};
+assert.deepStrictEqual(compact(st),{t:['x','y'],h:['y'],w:{x:{o:['k','r'],h:['r']}}});
+assert.strictEqual(nextActive(st,'x'),'x');
+assert.strictEqual(nextActive(st,'y'),'x');
+st.tabs[0].visible=false; st.tabs[1].visible=true;
+assert.strictEqual(nextActive(st,'x'),'y');
+console.log('workspace js ok');

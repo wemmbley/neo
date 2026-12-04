@@ -6,6 +6,7 @@ namespace Neo\Information\Logger\Managers;
 
 use Closure;
 use InvalidArgumentException;
+use Neo\Information\Logger\Channels\ContextualReportChannel;
 use Neo\Information\Logger\Channels\FileReportChannel;
 use Neo\Information\Logger\Channels\ReportChannelContract;
 use Neo\Information\Logger\Channels\TelegramReportChannel;
@@ -165,9 +166,11 @@ class LogManager implements ReportDriverContract
      * Сбой одного канала не должен ломать приложение или скрывать исходную ошибку,
      * поэтому внутренние исключения каналов гасятся.
      *
-     * @param string[]|null $channels Имена каналов или null для всех.
+     * @param string[]|null        $channels Имена каналов или null для всех.
+     * @param array<string, mixed> $context  Что известно о запросе (ip, method, path, user_agent): получат каналы
+     *                                       с интерфейсом ContextualReportChannel, остальным уйдёт обычный send().
      */
-    public function report(Throwable $exception, ?array $channels = null): void
+    public function report(Throwable $exception, ?array $channels = null, array $context = []): void
     {
         foreach ($channels ?? array_keys($this->config->channels) as $name) {
             # Канал с 'enabled' => false (например LOG_TELEGRAM_ENABLED=false) молча пропускается.
@@ -178,7 +181,11 @@ class LogManager implements ReportDriverContract
             }
 
             try {
-                $this->channel($name)->send($exception);
+                $channel = $this->channel($name);
+
+                $context !== [] && $channel instanceof ContextualReportChannel
+                    ? $channel->sendWithContext($exception, $context)
+                    : $channel->send($exception);
             } catch (Throwable) {
                 // Репортёр не имеет права падать сам.
             }

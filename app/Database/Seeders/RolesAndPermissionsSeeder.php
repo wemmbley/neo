@@ -9,7 +9,7 @@ use Neo\Security\Authorization\Permission\Permission;
 use Neo\Security\Authorization\Role\Role;
 
 /**
- * Базовые роли и права ядра (пользователи + RBAC + вход в админку). Идемпотентен.
+ * Базовые роли и права. Идемпотентен.
  *
  *   user    без прав
  *   admin   пользователи и роли (включая выдачу ролей), но без выдачи прямых прав (user.permissions)
@@ -25,6 +25,7 @@ class RolesAndPermissionsSeeder extends Seeder
     private const CORE = [
         'user.read', 'user.create', 'user.update', 'user.delete',
         'role.read', 'role.create', 'role.update', 'role.delete', 'role.assign',
+        'monitoring.view', 'monitoring.manage',
         'user.permissions',
         'admin.access',
         'monitoring.view',
@@ -42,7 +43,7 @@ class RolesAndPermissionsSeeder extends Seeder
         $admin->givePermissionTo(
             'user.read', 'user.create', 'user.update', 'user.delete',
             'role.read', 'role.create', 'role.update', 'role.delete', 'role.assign',
-            'admin.access',
+            'admin.access', 'monitoring.view', 'monitoring.manage'
         );
 
         Role::findOrCreate('devops')->givePermissionTo('admin.access', 'monitoring.view');

@@ -28,6 +28,23 @@ return [
     ],
 
     #
+    # Плагины раздела «Мониторинг» (меню → Мониторинг). Каждый можно отключить: 'analytics' => false
+    # (или ['enabled' => false]) в app/Config/Admin.php. Настройки задаются по ключу плагина и перекрывают значения по умолчанию.
+    #
+    #   storage     где хранить личную раскладку администратора (вкладки и виджеты): 'database' | 'cookie'
+    #   permission  право на плагин ('' — достаточно доступа в админку); по умолчанию monitoring.view
+    #
+    # Остальные настройки описаны в классе плагина (Plugins/<Имя>/<Имя>Plugin.php). Свой плагин:
+    # 'my' => ['class' => App\Admin\MyPlugin::class] (наследник Modules\Admin\Plugins\Plugin).
+    #
+    'plugins' => [
+        'analytics' => ['enabled' => env('ADMIN_PLUGIN_ANALYTICS', true), 'storage' => 'database'],
+        'performance' => ['enabled' => env('ADMIN_PLUGIN_PERFORMANCE', true), 'storage' => 'database'],
+        'logs' => ['enabled' => env('ADMIN_PLUGIN_LOGS', true), 'storage' => 'database'],
+        'queues' => ['enabled' => env('ADMIN_PLUGIN_QUEUES', true), 'storage' => 'database'],
+    ],
+
+    #
     'ui' => base_path('app/Admin/UI'),
 
     #

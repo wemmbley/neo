@@ -184,7 +184,18 @@ final class Admin
         $site = $config['site'] ?? ['label' => 'admin::ui.toolbar.site', 'url' => '/', 'icon' => 'fa-solid fa-arrow-up-right-from-square', 'target' => '_blank'];
 
         # Выпадающий список «Добавить» (admin.toolbar.add): элементы ['label', 'url', 'icon']. Модули дописывают сюда свои пункты.
-        $add = array_values(array_filter(array_map($link, (array) ($config['add'] ?? []))));
+        # Пункт с ключом 'permission' показывается только тем, у кого есть это право.
+        $viewer = null;
+
+        try {
+            $viewer = request()->user((string) config('admin.guard', 'web'));
+        } catch (\Throwable) {
+        }
+
+        $add = array_values(array_filter(array_map(
+            static fn (mixed $item): ?array => is_array($item) && isset($item['permission']) && ($viewer === null || !$viewer->hasPermissionTo((string) $item['permission'])) ? null : $link($item),
+            (array) ($config['add'] ?? []),
+        )));
 
         return [
             'add' => $add,

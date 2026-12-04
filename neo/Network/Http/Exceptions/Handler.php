@@ -12,6 +12,7 @@ use Neo\Information\Validator\ValidationException;
 use Neo\Diagnostic\Exception\ExceptionTrace;
 use Neo\Presentation\View\View;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
+use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Http\JsonResponse;
 use Neo\Network\Http\RedirectResponse;
 use Neo\Network\Http\Request;
@@ -86,8 +87,35 @@ class Handler implements ExceptionHandlerContract
         }
 
         try {
-            $this->container->make(LogManager::class)->report($e);
+            $this->container->make(LogManager::class)->report($e, null, $this->requestContext());
         } catch (Throwable) {
+        }
+    }
+
+    /**
+     * Что записать в лог о запросе, из-за которого упала ошибка: IP клиента, метод, путь, User-Agent.
+     *
+     * Вызывается только при ошибке (5xx и необработанные исключения), поэтому на успешные запросы это ничего не
+     * стоит. Запрос берётся из контекста исполнения, а не из параметра: контракт report($e) остаётся прежним.
+     * IP определяется так же, как Request::ip(): X-Forwarded-For учитывается только от доверенных прокси.
+     * Строка запроса (?query) в лог не попадает: в ней бывают токены.
+     *
+     * @return array<string, string>
+     */
+    protected function requestContext(): array
+    {
+        try {
+            $request = $this->container->make(RequestContextContract::class)->request();
+
+            return array_filter([
+                'ip' => (string) $request->ip(),
+                'method' => $request->method(),
+                'path' => $request->path(),
+                'user_agent' => mb_substr((string) $request->header('User-Agent', ''), 0, 200),
+            ], static fn (string $value): bool => $value !== '');
+        } catch (Throwable) {
+            # Нет запроса (консоль, воркер очереди): логируем без контекста.
+            return [];
         }
     }
 

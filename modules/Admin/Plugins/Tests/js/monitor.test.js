@@ -1,0 +1,13 @@
+const assert=require('assert');
+const M=require(require('path').join(__dirname,'../../../../../public/Resources/JS/admin-monitor.js'));
+assert.strictEqual(M.niceMax(0),1);assert.strictEqual(M.niceMax(130),200);assert.strictEqual(M.niceMax(4.2),5);assert.strictEqual(M.niceMax(6600),10000);
+assert.strictEqual(M.fmt.bytes(1536),'1.5 КБ');assert.strictEqual(M.fmt.bytes(512),'512 Б');
+assert.strictEqual(M.fmt.ms(0.5),'0.50 мс');assert.strictEqual(M.fmt.ms(1500),'1.5 с');
+assert.strictEqual(M.fmt.dur(3700),'1ч 1м');
+assert.strictEqual(M.linePath([0,5,null,10],300,100,10),'M0.0 100.0L100.0 50.0M300.0 0.0');
+assert.ok(M.line([{name:'a',color:'#000',data:[1,2,3]}]).includes('<svg'));
+assert.ok(M.line([{name:'a',color:'#000',data:[]}]).includes('am-empty'));
+assert.ok(M.table([{title:'x',key:'x'}],[{x:'<b>'}]).includes('&lt;b&gt;'));
+assert.ok(M.table([{title:'x',key:'x'}],[]).includes('am-empty'));
+assert.ok(M.bars([{label:'a',value:5}]).includes('am-bar'));
+console.log('admin-monitor ok');

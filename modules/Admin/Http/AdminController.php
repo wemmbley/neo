@@ -7,6 +7,7 @@ namespace Modules\Admin\Http;
 use InvalidArgumentException;
 use Neo\Information\Persistence\ORM\Model;
 use Neo\Information\Validator\Validator;
+use Modules\Admin\Plugins\PluginManager;
 use Neo\Network\Http\Request;
 use Neo\Network\ResourceAPI\Exceptions\ResourceAPIException;
 use Modules\Admin\Action;
@@ -59,6 +60,13 @@ final class AdminController
         $admin = $this->admin($request);
 
         abort_unless($admin->canMonitor(), 403);
+
+        # Есть плагин «Производительность»: мониторинг живёт внутри админки, во внешний демон уходить не нужно.
+        $plugin = PluginManager::find('performance');
+
+        if ($plugin !== null) {
+            return redirect($plugin->url());
+        }
 
         $host = (string) config('monitor.http_host', '127.0.0.1');
         $host = in_array($host, ['', '0.0.0.0', '::'], true) ? '127.0.0.1' : $host;
@@ -736,6 +744,7 @@ final class AdminController
             'assets' => $assets,
             'state' => json_encode($state, self::JSON),
             'sidebar' => $res->sidebar($record, $creating ? 'create' : 'edit'),
+            'sidebarHide' => $res->sidebarHiddenOnTabs() === [] ? 'false' : implode(' || ', array_map(static fn (int $i): string => 'ui.tabs1 === ' . $i, $res->sidebarHiddenOnTabs())),
             'actions' => $res->formActions($record, $creating ? 'create' : 'edit'),
             'hasEditor' => in_array('wex-editor', $assets, true),
             'docFields' => json_encode(array_values(array_map(static fn (Field $f) => $f->name, array_filter($leaves, static fn (Field $f) => $f instanceof Wysiwyg))), self::JSON),

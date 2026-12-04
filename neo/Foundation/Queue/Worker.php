@@ -22,13 +22,24 @@ use Throwable;
  *   pop → исключение, попытки остались → release(backoff)  повтор
  *   pop → исключение, попыток нет → failed_jobs + ack      провал (+ Job::failed(), Log::report())
  *
- * События Dispatcher: queue.job.processing, queue.job.processed, queue.job.failed.
+ * События Dispatcher: queue.job.processing, queue.job.processed, queue.job.retrying, queue.job.failed,
+ * queue.worker.beat, queue.worker.stopped. Их слушает QueueRecorder (мониторинг очередей в Admin).
  */
 final class Worker
 {
     private bool $stop = false;
 
     private int $processed = 0;
+
+    private int $failedCount = 0;
+
+    private int $startedAt = 0;
+
+    private int $lastBeat = 0;
+
+    private ?string $current = null;
+
+    private string $workerId = '';
 
     public function __construct(
         private readonly QueueManager $queues,
@@ -47,6 +58,12 @@ final class Worker
         return $this->processed;
     }
 
+    /** Идентификатор процесса-воркера для мониторинга: хост:pid. */
+    public function id(): string
+    {
+        return $this->workerId !== '' ? $this->workerId : $this->workerId = (gethostname() ?: 'host') . ':' . getmypid();
+    }
+
     /**
      * Основной цикл. Возвращает код выхода процесса.
      *
@@ -59,10 +76,14 @@ final class Worker
         $driver = $this->queues->connection($connection);
         $driver->daemon();
 
-        $startedAt = time();
+        $startedAt = $this->startedAt = time();
         $wait = $driver->waits() ? max(1, $options->sleep) : 0;
 
+        $this->beat($connection, $queues, 'idle', true);
+
         while (!$this->stop) {
+            $this->beat($connection, $queues, 'idle');
+
             if ($options->maxTime > 0 && time() - $startedAt >= $options->maxTime) {
                 $log('Лимит времени работы (--max-time) достигнут, выхожу.');
                 break;
@@ -102,11 +123,15 @@ final class Worker
 
             $this->process($driver, $connection, $reserved, $options, $log);
             $this->processed++;
+            $this->beat($connection, $queues, 'idle', true);
 
             if ($options->once) {
                 break;
             }
         }
+
+        $this->beat($connection, $queues, 'stopped', true);
+        $this->events?->dispatch('queue.worker.stopped', [$this->id()]);
 
         return 0;
     }
@@ -143,23 +168,29 @@ final class Worker
             return;
         }
 
-        $this->events?->dispatch('queue.job.processing', [$name, $reserved]);
+        $this->current = $name;
+        $this->events?->dispatch('queue.job.processing', [$name, $reserved, $connection, $envelope, $this->id()]);
 
         try {
             $this->run($job, (int) ($envelope['timeout'] ?? 0));
             $driver->ack($reserved);
 
-            $log(sprintf('✔ %s  #%s  %d мс', $name, (string) $reserved->id, (int) ((microtime(true) - $started) * 1000)));
-            $this->events?->dispatch('queue.job.processed', [$name, $reserved]);
+            $ms = (int) ((microtime(true) - $started) * 1000);
+            $log(sprintf('✔ %s  #%s  %d мс', $name, (string) $reserved->id, $ms));
+            $this->current = null;
+            $this->events?->dispatch('queue.job.processed', [$name, $reserved, $connection, $ms]);
         } catch (Throwable $e) {
+            $this->current = null;
+
             if ($reserved->attempts >= $maxTries) {
-                $this->fail($driver, $connection, $reserved, $job, $name, $e, $log);
+                $this->fail($driver, $connection, $reserved, $job, $name, $e, $log, (int) ((microtime(true) - $started) * 1000));
 
                 return;
             }
 
             $delay = $this->backoff($envelope['backoff'] ?? 0, $reserved->attempts);
             $driver->release($reserved, $delay);
+            $this->events?->dispatch('queue.job.retrying', [$name, $reserved, $connection, $e, $delay, (int) ((microtime(true) - $started) * 1000)]);
 
             $log(sprintf('↻ %s  попытка %d/%d не удалась, повтор через %d с: %s', $name, $reserved->attempts, $maxTries, $delay, $e->getMessage()));
         }
@@ -190,7 +221,7 @@ final class Worker
     /**
      * @param Closure(string): void $log
      */
-    private function fail(QueueDriver $driver, string $connection, ReservedJob $reserved, ?Job $job, string $name, Throwable $e, Closure $log): void
+    private function fail(QueueDriver $driver, string $connection, ReservedJob $reserved, ?Job $job, string $name, Throwable $e, Closure $log, int $ms = 0): void
     {
         try {
             $this->queues->failed()->log($connection, $reserved->queue, $reserved->payload, $e);
@@ -218,7 +249,8 @@ final class Worker
             // Репортёр (файл, Telegram) недоступен: задача уже в failed_jobs.
         }
 
-        $this->events?->dispatch('queue.job.failed', [$name, $e]);
+        $this->failedCount++;
+        $this->events?->dispatch('queue.job.failed', [$name, $e, $reserved, $connection, $ms]);
         $log('✖ ' . $name . ' провалена: ' . $e->getMessage());
     }
 
@@ -235,6 +267,41 @@ final class Worker
         }
 
         return max(0, (int) $backoff);
+    }
+
+    /**
+     * Сердцебиение воркера для мониторинга очередей: не чаще раза в 5 секунд (или принудительно).
+     * Без слушателей события это одна проверка hasListeners(): воркеру ничего не стоит.
+     *
+     * @param list<string> $queues
+     */
+    private function beat(string $connection, array $queues, string $status, bool $force = false): void
+    {
+        if ($this->events === null) {
+            return;
+        }
+
+        $now = time();
+
+        if (!$force && $now - $this->lastBeat < 5) {
+            return;
+        }
+
+        $this->lastBeat = $now;
+
+        $this->events->dispatch('queue.worker.beat', [[
+            'id' => $this->id(),
+            'pid' => getmypid(),
+            'host' => gethostname() ?: 'host',
+            'connection' => $connection,
+            'queues' => implode(',', $queues),
+            'status' => $this->current !== null ? 'busy' : $status,
+            'current' => $this->current,
+            'started_at' => $this->startedAt,
+            'processed' => $this->processed,
+            'failed' => $this->failedCount,
+            'memory' => memory_get_usage(true),
+        ]]);
     }
 
     /** Сон короткими шагами, чтобы SIGTERM срабатывал сразу. */

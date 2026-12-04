@@ -37,9 +37,9 @@
             @if($sidebar === null)
                 {!! $body !!}
             @else
-                <div class="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <div class="grid items-start gap-5" w-class="{ 'lg:grid-cols-[minmax(0,1fr)_20rem]': !({{ $sidebarHide }}), 'lg:grid-cols-1': {{ $sidebarHide }} }">
                     <div class="min-w-0">{!! $body !!}</div>
-                    <aside class="space-y-4 lg:sticky lg:top-16">{!! $sidebar !!}</aside>
+                    <aside class="space-y-4 lg:sticky lg:top-16" w-class="{ 'hidden': {{ $sidebarHide }} }">{!! $sidebar !!}</aside>
                 </div>
             @endif
         </form>

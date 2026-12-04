@@ -7,6 +7,7 @@ use Neo\Network\Http\Request;
 use Modules\Admin\Http\AdminController;
 use Modules\Admin\Http\AuthController;
 use Modules\Admin\Http\Middleware\AdminAccess;
+use Modules\Admin\Plugins\PluginManager;
 
 #
 # Маршруты админки. Порядок важен: статические адреса раньше «/{resource}/{id}».
@@ -28,6 +29,9 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
             Route::post('/notifications/read', [AdminController::class, 'notificationsRead'])->name('notifications.read');
             Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
 
+            # Плагины раздела «Мониторинг»: /monitoring/<плагин>. Строго до «/{resource}».
+            PluginManager::routes();
+
             Route::get('/{resource}', [AdminController::class, 'index'])->name('index');
             Route::post('/{resource}/data', [AdminController::class, 'data'])->name('data');
             Route::get('/{resource}/create', [AdminController::class, 'create'])->name('create');
@@ -43,3 +47,8 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
             Route::post('/{resource}/{id}/delete', [AdminController::class, 'destroy'])->name('destroy');
         });
     });
+
+#
+# Публичные маршруты плагинов (приём событий аналитики): вне группы admin, без сессии и CSRF.
+#
+PluginManager::publicRoutes();

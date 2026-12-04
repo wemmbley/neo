@@ -16,5 +16,15 @@ return [
 
     'failed' => ['table' => 'failed_jobs'],
 
+    #
+    # Мониторинг очередей (Admin → Мониторинг → Очереди): воркер пишет историю и сердцебиение в БД.
+    # Одна запись на попытку задачи. Выключите, если очередь крутит тысячи задач в секунду.
+    #
+    'monitor' => [
+        'enabled' => filter_var(env('QUEUE_MONITOR', true), FILTER_VALIDATE_BOOL),
+        'retention_hours' => (int) env('QUEUE_MONITOR_RETENTION_HOURS', 72),
+        'connection' => null,
+    ],
+
     'key' => env('APP_KEY'),
 ];

@@ -8,6 +8,7 @@ use Modules\Admin\Menu\MenuItem;
 use Modules\Admin\Menu\MenuList;
 use Modules\Admin\Menu\MenuNode;
 use Modules\Admin\Menu\MenuSection;
+use Modules\Admin\Plugins\PluginManager;
 
 /**
  * Всё про боковое меню в одном файле.
@@ -159,7 +160,13 @@ class AdminMenu
             $items !== [] && $sections[] = ['title' => null, 'items' => $items];
         }
 
-        if ($admin->canMonitor()) {
+        # Раздел «Мониторинг»: пункты дают включённые плагины (config admin.plugins), каждый со своим правом.
+        $monitoring = PluginManager::menuSection($admin);
+
+        if ($monitoring !== null) {
+            $sections[] = $monitoring;
+        } elseif ($admin->canMonitor() && PluginManager::all() === []) {
+            # Плагины выключены: прежний пункт «Система → Мониторинг» с переходом на демон serve:monitor.
             $sections[] = ['title' => (string) __('admin::ui.menu.system'), 'items' => [[
                 'type' => 'link', 'label' => (string) __('admin::ui.menu.monitoring'), 'url' => $admin->url('monitoring'),
                 'icon' => '<i class="fa-solid fa-chart-line"></i>', 'active' => false, 'badge' => null, 'badged' => false,

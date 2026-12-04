@@ -16,6 +16,7 @@ return [
     #
     'tests' => [
         base_path('app/Tests'),
+        base_path('modules/CMS/Tests'),
 
         #
         # Системные тесты ядра с пакетами.

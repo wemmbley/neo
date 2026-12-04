@@ -8,6 +8,10 @@ use Modules\Admin\AdminMenu;
 use Modules\Admin\Registry;
 use Modules\CMS\Admin\CmsMenu;
 use Modules\CMS\Database\Seeders\CmsRolesSeeder;
+use Modules\CMS\Models\Post;
+use Modules\CMS\Models\Term;
+use Modules\CMS\Policies\PostPolicy;
+use Modules\CMS\Policies\TermPolicy;
 use Neo\Foundation\Kernel\ServiceProvider;
 
 /**
@@ -34,8 +38,14 @@ class CMSServiceProvider extends ServiceProvider
         }
 
         $this->loadTranslations(__DIR__ . '/Lang', 'cms');
-        $this->loadViews(__DIR__ . '/Views', 'cms');
+        # Шаблоны: view('cms::Post'). Именно в register(), как у Admin и Payment: loadViews() только кладёт ресурс в ядро
+        # и пространство имён для view не создаёт.
+        if (config('view.namespaces.cms') === null) {
+            config(['view.namespaces.cms' => __DIR__ . '/Views']);
+        }
+
         $this->loadMigrations(__DIR__ . '/Database/Migrations');
+        $this->loadRoutes(__DIR__ . '/routes.php');
 
         # Роли и права CMS создаются вместе с ролями ядра (php cli db:seed).
         $seeders = (array) config('database.module_seeders', []);
@@ -46,7 +56,15 @@ class CMSServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        if (!$this->enabled() || !$this->adminAvailable()) {
+        if (!$this->enabled()) {
+            return;
+        }
+
+        # Политики моделей модуля (по соглашению имён они не находятся: модель не в App\Database\Models).
+        gate()->policy(Post::class, PostPolicy::class);
+        gate()->policy(Term::class, TermPolicy::class);
+
+        if (!$this->adminAvailable()) {
             return;
         }
 
@@ -55,6 +73,12 @@ class CMSServiceProvider extends ServiceProvider
 
         # Отсеки меню CMS добавляются после отсеков приложения.
         AdminMenu::extend(static fn (): array => CmsMenu::sections());
+
+        # Выпадающий список «Добавить» в верхней панели: запись (страница появится с итерацией «Page»).
+        $toolbar = (array) config('admin.toolbar', []);
+        $toolbar['add'] = [...(array) ($toolbar['add'] ?? []), CmsMenu::addPost()];
+
+        config(['admin.toolbar' => $toolbar]);
     }
 
     private function enabled(): bool

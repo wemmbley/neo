@@ -16,6 +16,7 @@ use Modules\Admin\Console\AdminFlushCommand;
 use Modules\Admin\Console\AdminPublishCommand;
 use Modules\Admin\Http\AdminController;
 use Modules\Admin\Http\AuthController;
+use Modules\Admin\Plugins\PluginManager;
 use Modules\Admin\Query\DataTableQuery;
 use Neo\Security\RateLimiter\Limit;
 use Neo\Security\RateLimiter\RateLimiter;
@@ -48,8 +49,12 @@ class AdminServiceProvider extends ServiceProvider
 
         $this->commands([AdminFlushCommand::class, AdminPublishCommand::class]);
 
+        # Таблица личных раскладок плагинов (admin_user_layouts). Плагины раздела «Мониторинг»: config admin.plugins.
+        $this->loadMigrations(__DIR__ . '/Migrations');
+
         # Переводы интерфейса: __('admin::ui.table.showing'). Папки Ru, En, Ua.
         $this->loadTranslations(__DIR__ . '/Lang', 'admin');
+        $this->loadTranslations(__DIR__ . '/Plugins/Lang', 'monitor');
     }
 
     public function boot(): void
@@ -71,6 +76,8 @@ class AdminServiceProvider extends ServiceProvider
         }
 
         $this->registerMiddlewareGroup();
+
+        PluginManager::boot();
 
         $limiter = $this->make(RateLimiter::class);
 

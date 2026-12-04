@@ -14,6 +14,7 @@ use Modules\Admin\Action;
 use Modules\Admin\Admin;
 use Modules\Admin\Fields\Field;
 use Modules\Admin\Fields\File;
+use Modules\Admin\Fields\Aside;
 use Modules\Admin\Fields\Group;
 use Modules\Admin\Fields\Repeater;
 use Modules\Admin\Fields\Select;
@@ -727,7 +728,11 @@ final class AdminController
         }
 
         $sets = [];
-        $body = $this->renderFields($tree, $tags, $sets, $errors);
+        # Панели Aside рисуются в боковой колонке, остальное в теле формы. Значения, правила и запись у них общие.
+        $mainTree = array_values(array_filter($tree, static fn ($item): bool => !$item instanceof Aside));
+        $asideTree = array_values(array_filter($tree, static fn ($item): bool => $item instanceof Aside));
+        $body = $this->renderFields($mainTree, $tags, $sets, $errors);
+        $side = $this->renderFields($asideTree, $tags, $sets, $errors) . (string) $res->sidebar($record, $creating ? 'create' : 'edit');
 
         $state = [
             'form' => $form, 'errors' => $errors, 'ui' => $sets === [] ? new \stdClass() : $sets,
@@ -743,7 +748,8 @@ final class AdminController
             'body' => $body,
             'assets' => $assets,
             'state' => json_encode($state, self::JSON),
-            'sidebar' => $res->sidebar($record, $creating ? 'create' : 'edit'),
+            'sidebar' => trim($side) === '' ? null : $side,
+            'actionsInSidebar' => $res->actionsInSidebar(),
             'sidebarHide' => $res->sidebarHiddenOnTabs() === [] ? 'false' : implode(' || ', array_map(static fn (int $i): string => 'ui.tabs1 === ' . $i, $res->sidebarHiddenOnTabs())),
             'actions' => $res->formActions($record, $creating ? 'create' : 'edit'),
             'hasEditor' => in_array('wex-editor', $assets, true),

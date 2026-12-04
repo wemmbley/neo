@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\CMS\Admin\Resources;
 
+use Modules\Admin\Fields\Aside;
 use Modules\Admin\Fields\DateTime;
 use Modules\Admin\Fields\ID;
 use Modules\Admin\Fields\Image;
@@ -17,16 +18,15 @@ use Modules\Admin\Resource;
 use Modules\Admin\ResourceRequest;
 use Modules\CMS\Admin\Concerns\SeoAware;
 use Modules\CMS\Admin\Fields\Permalink;
+use Modules\CMS\Admin\Fields\ActionButtons;
 use Modules\CMS\Admin\Fields\DocPreview;
 use Modules\CMS\Models\Post;
 use Modules\CMS\Models\Taxonomy;
 use Modules\CMS\Services\Authors;
 use Modules\CMS\Services\PermalinkManager;
 use Modules\CMS\Services\Revisions;
-use Modules\CMS\Services\SeoMetaStore;
 use Modules\CMS\Services\Taxonomies;
 use Modules\CMS\Support\DocRenderer;
-use Modules\CMS\Support\SeoScorer;
 use Modules\CMS\Support\Slugger;
 use Neo\Information\Persistence\ORM\Model;
 use Neo\Network\Http\Request;
@@ -71,24 +71,18 @@ class PostResource extends Resource
         return [
             ID::make()->sortable(),
 
-            Image::make('cms::cms.post.cover', 'cover')->media('cover', 'thumb')->maxKb(4096)
-                ->help('cms::cms.post.cover_help'),
+            # Заголовок и адрес сверху, над вкладками, как в WordPress.
+            Text::make('cms::cms.post.title', 'title')->rules('required', 'string', 'max:255'),
+            Permalink::make('cms::cms.permalink.label', 'slug')->prefix('/' . self::PREFIX . '/')->from('title')
+                ->rules('nullable', 'string', 'max:180', $this->slugRule($record))
+                ->hideFromIndex(),
 
             Tab::make('cms::cms.post.tab_edit', [
-                Text::make('cms::cms.post.title', 'title')->rules('required', 'string', 'max:255'),
-
-                Permalink::make('cms::cms.permalink.label', 'slug')->prefix('/' . self::PREFIX . '/')->from('title')
-                    ->rules('nullable', 'string', 'max:180', $this->slugRule($record))
-                    ->hideFromIndex(),
-
                 Textarea::make('cms::cms.post.excerpt', 'excerpt')->rows(3)->rules('nullable', 'string', 'max:500')->hideFromIndex(),
 
                 Wysiwyg::make('cms::cms.post.description', 'description'),
 
-                Panel::make('cms::cms.post.publication', [
-                    Select::make('cms::cms.post.status', 'status')->options($statuses)->rules('required'),
-                    DateTime::make('cms::cms.post.published_at', 'published_at')->rules('nullable', 'date')
-                        ->help('cms::cms.post.published_at_help'),
+                Panel::make('cms::cms.post.taxonomy', [
                     Select::make('cms::cms.post.categories', 'categories')->options($taxonomies->options(Taxonomy::CATEGORY))->multiple()
                         ->rules('nullable')->hideFromIndex()
                         ->loadUsing(static fn (Model $post): array => $taxonomies->idsFor($post, Taxonomy::CATEGORY))
@@ -104,68 +98,68 @@ class PostResource extends Resource
                 ]),
             ]),
 
-            $this->seoTab(),
+            $this->seoTab('title', 'excerpt', '/' . self::PREFIX . '/', $record === null ? null : ($record->getFirstMediaUrl('cover') ?: null)),
 
             Tab::make('cms::cms.post.tab_preview', [
                 DocPreview::make('cms::cms.post.tab_preview', 'preview')->fields('title', 'description'),
             ]),
+
+            # Боковая колонка: публикация с кнопками и обложка.
+            Aside::make('cms::cms.post.publication', [
+                Select::make('cms::cms.post.status', 'status')->options($statuses)->rules('required'),
+                DateTime::make('cms::cms.post.published_at', 'published_at')->rules('nullable', 'date')
+                    ->help('cms::cms.post.published_at_help'),
+                ActionButtons::make('', 'publish_actions')->buttons($this->formActions($record, $record === null ? 'create' : 'edit')),
+            ]),
+            Aside::make('cms::cms.post.cover', [
+                Image::make('', 'cover')->media('cover', 'thumb')->maxKb(4096)->help('cms::cms.post.cover_help'),
+            ]),
         ];
     }
 
-    /** Кнопки формы: «Сохранить черновик» и «Опубликовать» (у опубликованной записи «Обновить»). */
+    /** Кнопки публикации (в панели сайдбара): «Черновик» и «Опубликовать» (у опубликованной записи «Обновить»). */
     public function formActions(?Model $record, string $mode): array
     {
+        if ($this->seoOnly()) {
+            return [];   // роли «только SEO» нужна обычная кнопка «Сохранить» в шапке
+        }
+
         $published = $record !== null && $record->getAttribute('status') === Post::PUBLISHED;
 
         return [
-            ['label' => 'cms::cms.post.save_draft', 'value' => 'draft'],
-            ['label' => $published ? 'cms::cms.post.update' : 'cms::cms.post.publish', 'value' => 'publish', 'primary' => true],
+            ['label' => 'cms::cms.post.save_draft', 'value' => 'draft', 'icon' => 'fa-regular fa-file-lines'],
+            [
+                'label' => $published ? 'cms::cms.post.update' : 'cms::cms.post.publish',
+                'value' => 'publish',
+                'icon' => $published ? 'fa-solid fa-rotate' : 'fa-solid fa-paper-plane',
+                'primary' => true,
+            ],
         ];
     }
 
-    /** Вкладка «Предпросмотр» (третья) на всю ширину, без сайдбара; у роли «только SEO» вкладка одна. */
-    public function sidebarHiddenOnTabs(): array
+    /** Кнопки живут в панели «Публикация», в шапке остаётся «Назад». */
+    public function actionsInSidebar(): bool
     {
-        return $this->seoOnly() ? [] : [2];
+        return !$this->seoOnly();
     }
 
+    /** Сайдбар записи: SEO-оценка (на вкладке SEO), сведения, приватная ссылка и история изменений. */
     public function sidebar(?Model $record, string $mode): ?string
     {
-        $seo = $record === null ? [] : (new SeoMetaStore())->load($record);
-        $words = DocRenderer::wordCount($record?->getAttribute('description'));
-        $score = SeoScorer::score($seo + [
-            'title' => (string) ($record?->getAttribute('title') ?? ''),
-            'slug' => (string) ($record?->getAttribute('slug') ?? ''),
-            'words' => $words,
-        ]);
-
-        $rules = $this->scoreRules();
-        $byKey = array_column($rules, null, 'key');
-        $colors = ['ok' => '#22c55e', 'warn' => '#f59e0b', 'fail' => '#ef4444'];
-        $checks = array_map(static fn (array $check): array => [
-            'label' => $byKey[$check['key']]['label'],
-            'hint' => $byKey[$check['key']]['hint'],
-            'color' => $colors[$check['status']],
-        ], $score['checks']);
-
-        $status = (string) ($record?->getAttribute('status') ?? Post::DRAFT);
         $permalink = $record === null ? null : (new PermalinkManager())->current($record);
         $authors = $record === null ? [] : Authors::emails(array_filter([(int) $record->getAttribute('created_by')]));
 
-        return (string) view('cms::Admin.PostSidebar', [
-            'seoTabIndex' => $this->seoOnly() ? 0 : 1,
-            'statusLabel' => (string) __('cms::cms.status.' . $status),
-            'statusClass' => ['published' => 'bg-green-100 text-green-800', 'scheduled' => 'bg-blue-100 text-blue-800', 'archived' => 'bg-[#eef1f6] text-[#52606d]'][$status] ?? 'bg-amber-100 text-amber-800',
-            'publishedAt' => $record?->getAttribute('published_at'),
+        return $this->seoScoreCard(
+            $record,
+            (string) ($record?->getAttribute('title') ?? ''),
+            (string) ($record?->getAttribute('slug') ?? ''),
+            DocRenderer::wordCount($record?->getAttribute('description')),
+            $this->seoOnly() ? 0 : 1,
+        ) . (string) view('cms::Admin.PostSidebar', [
             'updatedAt' => $record?->getAttribute('updated_at'),
             'author' => $authors[(int) ($record?->getAttribute('created_by') ?? 0)] ?? null,
             'permalink' => $permalink === null ? null : PermalinkManager::url($permalink->path),
             'history' => $record === null ? [] : $this->history($record),
-            'score' => $score,
-            'barColor' => ['bad' => '#ef4444', 'mid' => '#f59e0b', 'good' => '#22c55e'][$score['level']],
-            'checks' => $checks,
-            'rulesJson' => base64_encode((string) json_encode($rules, JSON_UNESCAPED_UNICODE)),
-            'words' => $words,
             'shareUrl' => $record === null ? null : '/' . trim((string) config('admin.url', 'admin'), '/') . '/cms/posts/' . $record->getKey() . '/share',
         ]);
     }
@@ -211,15 +205,6 @@ class PostResource extends Resource
         }
 
         return $viewer !== null && !$viewer->hasPermissionTo('post.update') && !$viewer->hasPermissionTo('post.create') && $viewer->hasPermissionTo('seo.edit');
-    }
-
-    /** Правила SEO-оценки для браузера (те же пороги, что у SeoScorer) с готовыми подписями. */
-    private function scoreRules(): array
-    {
-        return array_map(static fn (array $rule): array => $rule + [
-            'label' => (string) __('cms::cms.seo.check.' . $rule['key']),
-            'hint' => (string) __('cms::cms.seo.hint.' . $rule['key']),
-        ], SeoScorer::rules());
     }
 
     /**

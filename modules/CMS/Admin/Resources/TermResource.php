@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\CMS\Admin\Resources;
 
+use Modules\Admin\Fields\Aside;
 use Modules\Admin\Fields\ID;
 use Modules\Admin\Fields\Image;
 use Modules\Admin\Fields\Select;
@@ -13,6 +14,7 @@ use Modules\Admin\Fields\Textarea;
 use Modules\Admin\Resource;
 use Modules\Admin\ResourceRequest;
 use Modules\CMS\Admin\Concerns\SeoAware;
+use Modules\CMS\Admin\Fields\ActionButtons;
 use Modules\CMS\Admin\Fields\Permalink;
 use Modules\CMS\Models\Taxonomy;
 use Modules\CMS\Models\Term;
@@ -50,26 +52,51 @@ abstract class TermResource extends Resource
         $hierarchical = static::taxonomy() === Taxonomy::CATEGORY;
         $record = $request->record();
 
-        $main = [
-            Text::make('cms::cms.term.name', 'name')->rules('required', 'string', 'max:255'),
-            Permalink::make('cms::cms.permalink.label', 'slug')->prefix('/' . static::prefix() . '/')->from('name')
-                ->rules('nullable', 'string', 'max:180', $this->slugRule($record))->hideFromIndex(),
-        ];
+        $content = [];
 
         if ($hierarchical) {
-            $main[] = Select::make('cms::cms.term.parent', 'parent_id')
+            $content[] = Select::make('cms::cms.term.parent', 'parent_id')
                 ->options((new Taxonomies())->options(Taxonomy::CATEGORY, $record === null ? null : (int) $record->getKey()))
                 ->rules('nullable')->hideFromIndex();
         }
 
-        $main[] = Textarea::make('cms::cms.term.description', 'description')->rows(4)->rules('nullable', 'string', 'max:2000')->hideFromIndex();
+        $content[] = Textarea::make('cms::cms.term.description', 'description')->rows(4)->rules('nullable', 'string', 'max:2000')->hideFromIndex();
 
         return [
             ID::make()->sortable(),
-            Image::make('cms::cms.term.image', 'image')->media('image', 'thumb')->maxKb(4096),
-            Tab::make('cms::cms.post.tab_edit', $main),
-            $this->seoTab(),
+
+            # Название и адрес сверху, над вкладками, как в WordPress.
+            Text::make('cms::cms.term.name', 'name')->rules('required', 'string', 'max:255'),
+            Permalink::make('cms::cms.permalink.label', 'slug')->prefix('/' . static::prefix() . '/')->from('name')
+                ->rules('nullable', 'string', 'max:180', $this->slugRule($record))->hideFromIndex(),
+
+            Tab::make('cms::cms.post.tab_edit', $content),
+            $this->seoTab('name', 'description', '/' . static::prefix() . '/', $record === null ? null : ($record->getFirstMediaUrl('image') ?: null)),
+
+            Aside::make('admin::ui.common.save', [
+                ActionButtons::make('', 'term_actions')->buttons($this->formActions($record, $record === null ? 'create' : 'edit')),
+            ]),
+            Aside::make('cms::cms.term.image', [
+                Image::make('', 'image')->media('image', 'thumb')->maxKb(4096),
+            ]),
         ];
+    }
+
+    /** Кнопка «Сохранить» живёт в панели сайдбара, в шапке остаётся «Назад». */
+    public function formActions(?Model $record, string $mode): array
+    {
+        return [['label' => 'admin::ui.common.save', 'value' => 'save', 'icon' => 'fa-solid fa-floppy-disk', 'primary' => true]];
+    }
+
+    public function actionsInSidebar(): bool
+    {
+        return true;
+    }
+
+    /** Сайдбар термина: SEO-оценка на вкладке SEO (название вместо заголовка, текста нет). */
+    public function sidebar(?Model $record, string $mode): ?string
+    {
+        return $this->seoScoreCard($record, (string) ($record?->getAttribute('name') ?? ''), (string) ($record?->getAttribute('slug') ?? ''), 0, 1, ['content']);
     }
 
     /** Вид таксономии, адрес из названия, автор; родитель не может быть самим собой или своим потомком. */

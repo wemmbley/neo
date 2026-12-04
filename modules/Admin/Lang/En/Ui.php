@@ -53,6 +53,7 @@ return [
         'edit' => 'Edit',
         'delete' => 'Delete',
         'open' => 'Open',
+        'back' => 'Back',
         'cancel' => 'Cancel',
         'save' => 'Save',
         'all' => 'All',

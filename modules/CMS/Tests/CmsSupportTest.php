@@ -68,6 +68,12 @@ test('SeoScorer: оценка по правилам, цвет полосы', fun
     $noindex['seo_robots'] = 'noindex,follow';
     expect(SeoScorer::score($noindex)['score'])->toBe(90);
 
+    // У термина нет текста: проверка «content» пропускается, максимум остаётся 100.
+    $noText = $full;
+    unset($noText['words']);
+    expect(SeoScorer::score($noText, ['content'])['score'])->toBe(100);
+    expect(count(SeoScorer::score($noText, ['content'])['checks']))->toBe(6);
+
     expect(SeoScorer::level(39))->toBe('bad');
     expect(SeoScorer::level(69))->toBe('mid');
 });

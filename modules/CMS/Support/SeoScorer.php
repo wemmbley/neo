@@ -36,14 +36,21 @@ final class SeoScorer
 
     /**
      * @param array<string, mixed> $values seo_title, seo_description, seo_og_title, seo_og_description, seo_robots, slug, title, words
+     * @param list<string>         $skip   ключи проверок, которые к сущности не относятся (у термина нет текста: 'content');
+     *                                     оценка пересчитывается на оставшиеся так, чтобы максимум остался 100
      * @return array{score: int, level: string, checks: list<array{key: string, status: string, points: int, max: int}>}
      */
-    public static function score(array $values): array
+    public static function score(array $values, array $skip = []): array
     {
         $checks = [];
         $total = 0;
+        $max = 0;
 
         foreach (self::rules() as $rule) {
+            if (in_array($rule['key'], $skip, true)) {
+                continue;
+            }
+
             $status = self::evaluate($rule, $values);
             $points = match ($status) {
                 self::OK => $rule['points'],
@@ -52,8 +59,11 @@ final class SeoScorer
             };
 
             $total += $points;
+            $max += $rule['points'];
             $checks[] = ['key' => $rule['key'], 'status' => $status, 'points' => $points, 'max' => $rule['points']];
         }
+
+        $total = $max > 0 ? (int) round($total * 100 / $max) : 0;
 
         return ['score' => $total, 'level' => self::level($total), 'checks' => $checks];
     }

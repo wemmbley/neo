@@ -23,8 +23,9 @@
             <div class="mb-5 flex items-center justify-between">
                 <h1 class="text-2xl font-semibold">{{ $title }}</h1>
                 <div class="flex items-center gap-2 text-sm">
-                    <a href="{{ $cancel }}" class="rounded-md border border-[#d5dbe5] bg-white px-4 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]">{{ __('admin::ui.common.cancel') }}</a>
-                    @if($actions === [])
+                    <a href="{{ $cancel }}" class="inline-flex items-center gap-1.5 rounded-md border border-[#d5dbe5] bg-white px-4 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]"><i class="fa-solid fa-arrow-left text-xs"></i>{{ __('admin::ui.common.back') }}</a>
+                    @if($actionsInSidebar)
+                    @elseif($actions === [])
                         <button type="submit" class="rounded-md bg-[#2d7ff9] px-5 py-1.5 font-medium text-white transition hover:bg-[#1f6ee6]">{{ __('admin::ui.common.save') }}</button>
                     @else
                         @foreach($actions as $button)
@@ -39,7 +40,7 @@
             @else
                 <div class="grid items-start gap-5" w-class="{ 'lg:grid-cols-[minmax(0,1fr)_20rem]': !({{ $sidebarHide }}), 'lg:grid-cols-1': {{ $sidebarHide }} }">
                     <div class="min-w-0">{!! $body !!}</div>
-                    <aside class="space-y-4 lg:sticky lg:top-16" w-class="{ 'hidden': {{ $sidebarHide }} }">{!! $sidebar !!}</aside>
+                    <aside class="space-y-4" w-class="{ 'hidden': {{ $sidebarHide }} }">{!! $sidebar !!}</aside>
                 </div>
             @endif
         </form>

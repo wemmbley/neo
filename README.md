@@ -129,19 +129,22 @@ Web'a.
 - Отдельная роль для администраторов.
 - Dashboard, Widget, DataTable.
 - Create, Read, Update, Delete, List.
+- Мониторинг логов, джобов, посещений.
+- Мониторинг производительности.
 
 ## 💰💸Payment
 - Возможность проводить оплаты. 
 - Тестовый фейк-сервер для оффлайн-оплат.
 - Базовые украинские драйвера оплат.
 
-## 📢📝CMS (в будущем)
+## 📢📝CMS
 - Требует модуль Administration.
 - Pages, Taxonomies, Tags, Categories.
 - Menu, Comments, Posts, Templates.
 - Система полнотекстового поиска.
 - Аналитика пользователей и ссылок.
 - SEO, meta-поля, URL-Permalinks.
+- Интегрированная система переводов.
 
 ## 🛒🏷️eCommerce (в будущем)
 - Требует модули Administration, CMS.

@@ -78,6 +78,7 @@ return [
             'issues' => 'Проблемы',
             'events' => 'События',
             'setup' => 'Подключение',
+            'profiler' => 'Профилировщик',
         ],
         'widgets' => [
             'kpi' => 'Показатели',
@@ -97,6 +98,9 @@ return [
             'custom' => 'Свои события',
             'stream' => 'Поток событий',
             'snippet' => 'Код для сайта',
+            'profiler_route' => 'Роут',
+            'profiler_graph' => 'Граф вызовов',
+            'profiler_history' => 'История запусков',
         ],
     ],
     'logs' => [

@@ -31,15 +31,19 @@ if (!function_exists('base_path')) {
 }
 
 /**
- * Профилировщик контейнера: печатает статистику вызовов.
- * Работает при APP_PROFILER=true (config app.profiler).
+ * Профилировщик (включается APP_PROFILER=true, config profiler.enabled).
+ *
+ *     profiler()->deep();     // перейти в режим xhprof; без расширения или функции бросает ProfilerException
+ *     profiler()->stats();    // числа резолвов контейнера
+ *     profiler()->report();   // отчёт текущего режима (дерево вызовов, таблица)
+ *     profiler()->dump();     // то же через dd()
+ *
+ * Страница исключения и вкладка «Профилировщик» админки показывают то же самое графом.
  */
 if (!function_exists('profiler')) {
-    function profiler(): void
+    function profiler(): \Neo\Diagnostic\Profiler\Profiler
     {
-        $stats = kernel()->getContainer()->getProfiler()?->getStatistics();
-
-        function_exists('dd') ? dd($stats) : var_dump($stats);
+        return \Neo\Diagnostic\Profiler\Profiler::instance();
     }
 }
 

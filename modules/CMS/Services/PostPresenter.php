@@ -17,7 +17,6 @@ final class PostPresenter
     /** @return array<string, mixed> */
     public function data(Post $post, bool $preview = false): array
     {
-        $seo = (new SeoMetaStore())->load($post);
         $permalink = (new PermalinkManager())->current($post);
         $url = $permalink === null ? null : url(PermalinkManager::url($permalink->path));
         $plain = DocRenderer::plainText($post->description);
@@ -46,17 +45,7 @@ final class PostPresenter
                 'datetime' => date('Y-m-d H:i:s', $modified),
                 'text' => date('d.m.Y, H:i T', $modified),
             ],
-            'seo' => [
-                'title' => $seo['seo_title'] !== '' ? $seo['seo_title'] : $post->title,
-                'description' => $seo['seo_description'] !== '' ? $seo['seo_description'] : ($excerpt !== '' ? $excerpt : mb_strimwidth($plain, 0, 160, '…')),
-                'canonical' => $seo['seo_canonical'] !== '' ? $seo['seo_canonical'] : $url,
-                # Предпросмотр никогда не индексируется, что бы ни стояло в SEO.
-                'robots' => $preview ? 'noindex,nofollow' : ($seo['seo_robots'] !== '' ? $seo['seo_robots'] : 'index,follow'),
-                'og_title' => $seo['seo_og_title'] !== '' ? $seo['seo_og_title'] : ($seo['seo_title'] !== '' ? $seo['seo_title'] : $post->title),
-                'og_description' => $seo['seo_og_description'] !== '' ? $seo['seo_og_description'] : ($seo['seo_description'] !== '' ? $seo['seo_description'] : $excerpt),
-                'og_image' => $cover !== '' ? $cover : null,
-                'url' => $url,
-            ],
+            'seo' => SeoHead::build($post, $post->title, $excerpt !== '' ? $excerpt : mb_strimwidth($plain, 0, 160, '…'), $url, $cover !== '' ? $cover : null, $preview),
         ];
     }
 

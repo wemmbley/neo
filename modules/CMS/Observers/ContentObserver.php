@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Modules\CMS\Observers;
 
-use Modules\CMS\Models\Post;
 use Modules\CMS\Services\Revisions;
 use Neo\Information\Persistence\ORM\Model;
 
 /**
- * Следит за записью: проставляет автора (created_by / updated_by) и пишет ревизию с изменениями колонок.
+ * Следит за записью или страницей (модель с константой REVISIONED): проставляет автора (created_by / updated_by) и пишет ревизию с изменениями колонок.
  * Записывает и тогда, когда запись правят не через админку (сидер, консоль, API): user_id тогда NULL.
  */
-final class PostObserver
+final class ContentObserver
 {
     /** @var array<int, array{new: bool, old: array<string, mixed>}> снимок «до» по объекту модели, между saving и saved */
     private static array $snapshots = [];
@@ -31,7 +30,7 @@ final class PostObserver
 
         $original = [];
 
-        foreach (Post::REVISIONED as $field) {
+        foreach ($post::REVISIONED as $field) {
             $original[$field] = $post->getOriginal($field);
         }
 
@@ -49,11 +48,11 @@ final class PostObserver
 
         $new = [];
 
-        foreach (Post::REVISIONED as $field) {
+        foreach ($post::REVISIONED as $field) {
             $new[$field] = $post->getAttribute($field);
         }
 
-        $changes = Revisions::diff($snapshot['old'], $new, Post::REVISIONED);
+        $changes = Revisions::diff($snapshot['old'], $new, $post::REVISIONED);
 
         # Описание (JSON-документ) в ревизии не копируем целиком: хватит факта «изменено».
         if (isset($changes['description'])) {

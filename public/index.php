@@ -14,6 +14,13 @@ use app\Bootstrap\Bootstrap;
 $root = dirname(__DIR__);
 
 #
+# Профилировщик (APP_PROFILER, PROFILER_DEEP в .env): xhprof стартует до фреймворка, чтобы профиль охватил весь запрос.
+# Если профилировщик выключен, это одно чтение .env и выход. Профиль сохраняет HttpKernel, смотрите его в админке.
+#
+require_once $root . DIRECTORY_SEPARATOR . 'neo' . DIRECTORY_SEPARATOR . 'Diagnostic' . DIRECTORY_SEPARATOR . 'Profiler' . DIRECTORY_SEPARATOR . 'Standalone.php';
+\Neo\Diagnostic\Profiler\Standalone::boot($root);
+
+#
 # Защита от DDoS (DDOS_EMERGENCY в .env): гейт стоит ДО фреймворка. При капче или редиректе
 # приложение вообще не загружается. Если защита выключена (none), стоит один быстрый проход.
 #

@@ -260,6 +260,8 @@
 
         M.hover(root)
 
+        if (cfg.profiler && global.AdminProfiler && global.NeoProfile) global.AdminProfiler.boot(root, ws, cfg.profiler)
+
         root.addEventListener('change', e => {
             if (e.target.matches('[data-an-range]')) { days = parseInt(e.target.value, 10) || 0; loaded = false; Object.keys(embeds).forEach(k => delete embeds[k]); load() }
             else if (e.target.matches('[data-an-device]')) { device = e.target.value; draw() }

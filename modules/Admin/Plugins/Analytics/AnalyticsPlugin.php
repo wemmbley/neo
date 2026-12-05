@@ -6,7 +6,9 @@ namespace Modules\Admin\Plugins\Analytics;
 
 use Modules\Admin\Plugins\Plugin;
 use Modules\Admin\Plugins\Workspace\Workspace;
+use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Http\Facades\Route;
+use Modules\Admin\Admin;
 use Neo\Network\Http\Request;
 use Neo\Security\RateLimiter\Limit;
 use Neo\Security\RateLimiter\RateLimiter;
@@ -85,6 +87,14 @@ final class AnalyticsPlugin extends Plugin
     {
         Route::get('/monitoring/analytics', [AnalyticsController::class, 'index'])->name('monitoring.analytics');
         Route::get('/monitoring/analytics/events', [AnalyticsController::class, 'events'])->name('monitoring.analytics.events');
+
+        # Профилировщик роутов (xhprof): только root и admin, и только при APP_PROFILER=true (проверяет контроллер).
+        Route::get('/monitoring/analytics/profiler/routes', [ProfilerController::class, 'routes'])->name('monitoring.analytics.profiler.routes');
+        Route::get('/monitoring/analytics/profiler/runs', [ProfilerController::class, 'runs'])->name('monitoring.analytics.profiler.runs');
+        Route::get('/monitoring/analytics/profiler/run', [ProfilerController::class, 'run'])->name('monitoring.analytics.profiler.run');
+        Route::post('/monitoring/analytics/profiler/arm', [ProfilerController::class, 'arm'])->name('monitoring.analytics.profiler.arm');
+        Route::post('/monitoring/analytics/profiler/disarm', [ProfilerController::class, 'disarm'])->name('monitoring.analytics.profiler.disarm');
+        Route::post('/monitoring/analytics/profiler/forget', [ProfilerController::class, 'forget'])->name('monitoring.analytics.profiler.forget');
     }
 
     /** Приём событий: без сессии и CSRF (это запросы посетителей сайта, а не администраторов). */
@@ -96,9 +106,37 @@ final class AnalyticsPlugin extends Plugin
         Route::options($this->collectUrl(), [CollectController::class, 'preflight']);
     }
 
+    /** Пункты меню: «Аналитика» и, если доступен профилировщик, отдельный «Профилировщик» (вкладка этой же страницы). */
+    public function menu(Admin $admin, string $path): array
+    {
+        $items = parent::menu($admin, $path);
+
+        if (ProfilerAccess::allows($admin->user())) {
+            $url = $this->url() . '#profiler';
+            $item = $this->link($this->t('tabs.profiler'), $url, 'fa-solid fa-stopwatch', $path);
+            # Тот же адрес, что у «Аналитики»: активным пункт не подсвечиваем, вкладку выбирает #profiler.
+            $item['active'] = false;
+            $items[] = $item;
+        }
+
+        return $items;
+    }
+
+    /** Вкладка «Профилировщик»: профилировщик включён и пользователь root или admin. */
+    private function profilerVisible(): bool
+    {
+        try {
+            $request = $this->currentRequest() ?? kernel(RequestContextContract::class)->request();
+
+            return $request instanceof Request && ProfilerAccess::allows($request->user(config('admin.guard')));
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
     public function workspace(): Workspace
     {
-        return Workspace::make()
+        $workspace = Workspace::make()
             ->tab('overview', $this->t('tabs.overview'), 'fa-solid fa-chart-line', [
                 ['id' => 'kpi', 'title' => $this->t('widgets.kpi'), 'span' => 12],
                 ['id' => 'daily', 'title' => $this->t('widgets.daily'), 'span' => 6],
@@ -130,5 +168,15 @@ final class AnalyticsPlugin extends Plugin
             ->tab('setup', $this->t('tabs.setup'), 'fa-solid fa-plug', [
                 ['id' => 'snippet', 'title' => $this->t('widgets.snippet'), 'span' => 12],
             ]);
+
+        if ($this->profilerVisible()) {
+            $workspace->tab('profiler', $this->t('tabs.profiler'), 'fa-solid fa-stopwatch', [
+                ['id' => 'route', 'title' => $this->t('widgets.profiler_route'), 'span' => 12],
+                ['id' => 'graph', 'title' => $this->t('widgets.profiler_graph'), 'span' => 12],
+                ['id' => 'history', 'title' => $this->t('widgets.profiler_history'), 'span' => 12],
+            ]);
+        }
+
+        return $workspace;
     }
 }

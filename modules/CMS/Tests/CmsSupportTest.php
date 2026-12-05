@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use Modules\CMS\Models\Comment;
+use Modules\CMS\Models\Status;
+use Modules\CMS\Services\Comments;
 use Modules\CMS\Services\PermalinkManager;
 use Modules\CMS\Services\Revisions;
+use Modules\CMS\Services\Themes;
 use Modules\CMS\Support\DocRenderer;
+use Modules\CMS\Support\PageContext;
 use Modules\CMS\Support\SeoScorer;
 use Modules\CMS\Support\Slugger;
 
@@ -84,4 +89,63 @@ test('Revisions::diff: только изменившиеся поля из сп�
     expect(array_keys($diff))->toBe(['title']);
     expect($diff['title'])->toBe(['old' => 'A', 'new' => 'B']);
     expect(Revisions::diff(['a' => null], ['a' => ''], ['a']))->toBe([]);
+});
+
+test('Status::visible: опубликованное видно, запланированное только когда наступила дата', function () {
+    $now = strtotime('2026-12-10 12:00:00');
+
+    expect(Status::visible('published', '2026-12-01 10:00:00', $now))->toBeTrue();
+    expect(Status::visible('published', null, $now))->toBeTrue();
+    expect(Status::visible('published', '2026-12-20 10:00:00', $now))->toBeFalse();
+    expect(Status::visible('scheduled', '2026-12-20 10:00:00', $now))->toBeFalse();
+    expect(Status::visible('scheduled', '2026-12-10 11:59:00', $now))->toBeTrue();
+    expect(Status::visible('scheduled', null, $now))->toBeFalse();
+    expect(Status::visible('draft', '2026-12-01 10:00:00', $now))->toBeFalse();
+    expect(Status::visible('archived', '2026-12-01 10:00:00', $now))->toBeFalse();
+});
+
+test('Themes::validTemplate: имя Blade-файла только с заглавной буквы, без путей', function () {
+    expect(Themes::validTemplate('About'))->toBeTrue();
+    expect(Themes::validTemplate('ONas2'))->toBeTrue();
+    expect(Themes::validTemplate('about'))->toBeFalse();
+    expect(Themes::validTemplate('../Secret'))->toBeFalse();
+    expect(Themes::validTemplate('About/../X'))->toBeFalse();
+    expect(Themes::validTemplate('About.blade'))->toBeFalse();
+    expect(Themes::validTemplate(''))->toBeFalse();
+    expect(Themes::validTemplate(str_repeat('A', 101)))->toBeFalse();
+});
+
+test('PageContext: поля как свойства, отсутствующее поле даёт null, документ рендерится в HTML', function () {
+    $doc = ['root' => ['type' => 'root', 'children' => [['type' => 'paragraph', 'children' => [['type' => 'text', 'text' => 'Привет']]]]]];
+    $page = new PageContext(['title' => 'О нас', 'content' => $doc, 'seo_title' => 'SEO']);
+
+    expect($page->title)->toBe('О нас');
+    expect($page['seo_title'])->toBe('SEO');
+    expect($page->missing === null)->toBeTrue();
+    expect(isset($page->title))->toBeTrue();
+    expect(isset($page->missing))->toBeFalse();
+    expect($page->get('missing', 'x'))->toBe('x');
+    expect($page->html('content'))->toBe('<p>Привет</p>');
+    expect($page->html('nope'))->toBe('');
+});
+
+test('Comments::initialStatus: модерация по настройкам', function () {
+    $comments = new Comments();
+    $user = new class {
+        public function getKey(): int
+        {
+            return 7;
+        }
+    };
+
+    // Модерация всех комментариев сильнее всего, даже для зарегистрированных.
+    expect($comments->initialStatus(['moderate_all' => true, 'auto_approve_registered' => true], $user, 'a@b.co'))->toBe('pending');
+    // Зарегистрированный публикуется сразу, если так включено.
+    expect($comments->initialStatus(['moderate_all' => false, 'auto_approve_registered' => true], $user, 'a@b.co'))->toBe('approved');
+    // Всё отключено: комментарий публикуется сразу.
+    expect($comments->initialStatus(['moderate_all' => false, 'auto_approve_registered' => false, 'moderate_first' => false], null, 'a@b.co'))->toBe('approved');
+});
+
+test('Comment: набор статусов', function () {
+    expect(Comment::STATUSES)->toBe(['pending', 'approved', 'rejected', 'spam', 'trash']);
 });

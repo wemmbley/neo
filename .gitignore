@@ -15,3 +15,4 @@ app/Database/Database.sqlite
 app/Storage/Broker/*
 app/Storage/Framework/schedule/*
 app/Storage/Ddos/*
+app/Storage/Profiler/*

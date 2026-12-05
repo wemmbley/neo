@@ -24,8 +24,10 @@ final class CmsRolesSeeder extends Seeder
     public const PERMISSIONS = [
         'post.read', 'post.create', 'post.update', 'post.delete',
         'page.read', 'page.create', 'page.update', 'page.delete',
+        'page.blade',   // редактор Blade страницы: исполняет PHP на сервере, поэтому только admin и root
         'seo.edit',
         'comment.moderate',
+        'settings.manage',   // настройки сайта и комментариев: admin и root
         'visitors.view',
     ];
 

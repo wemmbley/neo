@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neo\Network\Http;
 
 use Closure;
+use Neo\Diagnostic\Profiler\Profiler;
 use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
 use Neo\Network\Http\Contracts\RequestObserverContract;
@@ -63,6 +64,9 @@ class HttpKernel
 
             $this->terminate($request, $response);
         } finally {
+            # Профиль xhprof (если собирался) сохраняется, пока ещё известен роут запроса.
+            Profiler::finishRequest($request, $response);
+
             $this->context->leave();
 
             if ($token !== null) {

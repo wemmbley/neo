@@ -3,16 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $seo['title'] }} — {{ $siteName }}</title>
-    @if($seo['description'])<meta name="description" content="{{ $seo['description'] }}">@endif
-    <meta name="robots" content="{{ $seo['robots'] }}">
-    @if($seo['canonical'])<link rel="canonical" href="{{ $seo['canonical'] }}">@endif
-    <meta property="og:type" content="article">
-    <meta property="og:site_name" content="{{ $siteName }}">
-    <meta property="og:title" content="{{ $seo['og_title'] }}">
-    @if($seo['og_description'])<meta property="og:description" content="{{ $seo['og_description'] }}">@endif
-    @if($seo['url'])<meta property="og:url" content="{{ $seo['url'] }}">@endif
-    @if($seo['og_image'])<meta property="og:image" content="{{ $seo['og_image'] }}">@endif
+    @include('cms::Partials.Head')
     <style>
         body { margin: 0; font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1d2733; background: #fff; }
         main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }

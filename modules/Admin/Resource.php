@@ -46,6 +46,12 @@ abstract class Resource
     /** Мягкое удаление (если модель с #[SoftDeletes]); false — всегда удалять навсегда. */
     public static bool $softDeletes = true;
 
+    /**
+     * Ресурс без списка: вместо таблицы сразу открывается форма единственной записи (настройки сайта и т.п.).
+     * Запись отдаёт singleRecord() (создаёт её при первом обращении). «Назад» ведёт на дашборд, а не в список.
+     */
+    public static bool $single = false;
+
     public static ?int $perPage = null;
 
     /** @return list<Field|Group> */
@@ -102,6 +108,12 @@ abstract class Resource
      * null — сайдбара нет, форма занимает обычную ширину. $mode: 'create' | 'edit'.
      */
     public function sidebar(?Model $record, string $mode): ?string
+    {
+        return null;
+    }
+
+    /** Единственная запись ресурса с $single = true (создаётся при первом обращении). */
+    public function singleRecord(): ?Model
     {
         return null;
     }

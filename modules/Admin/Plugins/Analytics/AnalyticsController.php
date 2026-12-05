@@ -25,6 +25,21 @@ final class AnalyticsController
             'refresh' => max(0, (int) $plugin->settings('refresh', 30)),
         ];
 
+        $profiler = ProfilerAccess::allows($admin->user());
+
+        if ($profiler) {
+            $base = 'monitoring/analytics/profiler';
+            $config['profiler'] = [
+                'routes' => $admin->url($base . '/routes'),
+                'runs' => $admin->url($base . '/runs'),
+                'run' => $admin->url($base . '/run'),
+                'arm' => $admin->url($base . '/arm'),
+                'disarm' => $admin->url($base . '/disarm'),
+                'forget' => $admin->url($base . '/forget'),
+                'admin' => '/' . trim((string) config('admin.url', 'admin'), '/'),
+            ];
+        }
+
         $actions = (string) view('admin::Plugins.Analytics.Actions', [
             'range' => $config['days'],
             'ranges' => [1 => '24h', 7 => '7d', 30 => '30d', 0 => 'all'],
@@ -32,6 +47,7 @@ final class AnalyticsController
 
         return Pages::render($request, $admin, $plugin, 'admin::Plugins.Analytics.Page', [
             'actions' => $actions,
+            'profiler' => $profiler,
             'config' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP),
         ]);
     }

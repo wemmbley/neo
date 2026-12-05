@@ -6,6 +6,7 @@ namespace Modules\Admin\Plugins;
 
 use Modules\Admin\Admin;
 use Modules\Admin\Plugins\Workspace\Workspace;
+use Neo\Network\Http\Request;
 
 /**
  * Плагин админки: самостоятельная страница раздела «Мониторинг» (меню, маршруты, личная раскладка).
@@ -20,6 +21,21 @@ use Modules\Admin\Plugins\Workspace\Workspace;
  */
 abstract class Plugin
 {
+    private ?Request $currentRequest = null;
+
+    /** Запрос, для которого собирается страница: вкладки могут зависеть от пользователя. */
+    public function withRequest(Request $request): static
+    {
+        $this->currentRequest = $request;
+
+        return $this;
+    }
+
+    protected function currentRequest(): ?Request
+    {
+        return $this->currentRequest;
+    }
+
     /** Короткий латинский идентификатор: часть адреса и ключ настроек. */
     abstract public function id(): string;
 

@@ -8,9 +8,15 @@ use Modules\Admin\AdminMenu;
 use Modules\Admin\Registry;
 use Modules\CMS\Admin\CmsMenu;
 use Modules\CMS\Database\Seeders\CmsRolesSeeder;
+use Modules\CMS\Models\Comment;
+use Modules\CMS\Models\Page;
 use Modules\CMS\Models\Post;
+use Modules\CMS\Models\Setting;
 use Modules\CMS\Models\Term;
+use Modules\CMS\Policies\CommentPolicy;
+use Modules\CMS\Policies\PagePolicy;
 use Modules\CMS\Policies\PostPolicy;
+use Modules\CMS\Policies\SettingsPolicy;
 use Modules\CMS\Policies\TermPolicy;
 use Neo\Foundation\Kernel\ServiceProvider;
 
@@ -31,6 +37,7 @@ class CMSServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->loadConfig(__DIR__ . '/config.php', 'cms');
+        require_once __DIR__ . '/helpers.php';   // cms_setting()
         $this->publish([__DIR__ . '/config.php' => base_path('app/Config/CMS.php')], 'cms');
 
         if (!$this->enabled()) {
@@ -42,6 +49,18 @@ class CMSServiceProvider extends ServiceProvider
         # и пространство имён для view не создаёт.
         if (config('view.namespaces.cms') === null) {
             config(['view.namespaces.cms' => __DIR__ . '/Views']);
+        }
+
+        # Настройки страниц можно переопределить в app/Config/CMS/Page.php (загрузчик конфигов вложенные папки не читает).
+        $pageConfig = base_path('app/Config/CMS/Page.php');
+
+        if (is_file($pageConfig) && is_array($override = require $pageConfig)) {
+            config(['cms.page' => array_replace((array) config('cms.page', []), $override)]);
+        }
+
+        # Тема: theme::Layout.Header, theme::Pages.About. Папка активной темы.
+        if (config('view.namespaces.theme') === null) {
+            config(['view.namespaces.theme' => rtrim((string) config('cms.theme.path'), '/\\') . DIRECTORY_SEPARATOR . (string) config('cms.theme.active', 'Minimalism')]);
         }
 
         $this->loadMigrations(__DIR__ . '/Database/Migrations');
@@ -63,20 +82,31 @@ class CMSServiceProvider extends ServiceProvider
         # Политики моделей модуля (по соглашению имён они не находятся: модель не в App\Database\Models).
         gate()->policy(Post::class, PostPolicy::class);
         gate()->policy(Term::class, TermPolicy::class);
+        gate()->policy(Page::class, PagePolicy::class);
+        gate()->policy(Comment::class, CommentPolicy::class);
+        gate()->policy(Setting::class, SettingsPolicy::class);
 
         if (!$this->adminAvailable()) {
             return;
         }
 
         # Ресурсы CMS лежат в модуле, админка находит их через дополнительный источник реестра.
-        $this->make(Registry::class)->addSource(__DIR__ . '/Admin/Resources', 'Modules\\CMS\\Admin\\Resources');
+        $registry = $this->make(Registry::class);
+        $registry->addSource(__DIR__ . '/Admin/Resources', 'Modules\\CMS\\Admin\\Resources');
+
+        # Ресурсы пользователя (app/Admin/CMS/Resources) подключаются после встроенных и заменяют их при совпадении slug.
+        $custom = (string) config('cms.resources.path', '');
+
+        if ($custom !== '' && is_dir($custom)) {
+            $registry->addSource($custom, (string) config('cms.resources.namespace', 'App\\Admin\\CMS\\Resources'));
+        }
 
         # Отсеки меню CMS добавляются после отсеков приложения.
         AdminMenu::extend(static fn (): array => CmsMenu::sections());
 
-        # Выпадающий список «Добавить» в верхней панели: запись (страница появится с итерацией «Page»).
+        # Выпадающий список «Добавить» в верхней панели: запись и страница.
         $toolbar = (array) config('admin.toolbar', []);
-        $toolbar['add'] = [...(array) ($toolbar['add'] ?? []), CmsMenu::addPost()];
+        $toolbar['add'] = [...(array) ($toolbar['add'] ?? []), CmsMenu::addPost(), CmsMenu::addPage()];
 
         config(['admin.toolbar' => $toolbar]);
     }

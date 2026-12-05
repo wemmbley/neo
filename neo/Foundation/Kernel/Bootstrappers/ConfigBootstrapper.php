@@ -24,7 +24,7 @@ final class ConfigBootstrapper implements BootstrapperContract
 
         $container->instance(Config::class, $config);
 
-        if ((bool) $config->get('app.profiler', false)) {
+        if (filter_var($config->get('profiler.enabled', $config->get('app.profiler', false)), FILTER_VALIDATE_BOOL)) {
             $container->setResolver(
                 new ProfilerDependencyResolver($container->getResolver())
             );

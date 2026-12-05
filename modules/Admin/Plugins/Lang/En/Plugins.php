@@ -78,6 +78,7 @@ return [
             'issues' => 'Issues',
             'events' => 'Events',
             'setup' => 'Setup',
+            'profiler' => 'Profiler',
         ],
         'widgets' => [
             'kpi' => 'Key figures',
@@ -97,6 +98,9 @@ return [
             'custom' => 'Custom events',
             'stream' => 'Event stream',
             'snippet' => 'Site snippet',
+            'profiler_route' => 'Route',
+            'profiler_graph' => 'Call graph',
+            'profiler_history' => 'Run history',
         ],
     ],
     'logs' => [

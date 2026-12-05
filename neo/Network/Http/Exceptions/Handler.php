@@ -9,8 +9,7 @@ use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Information\Logger\Managers\LogManager;
 use Neo\Information\Persistence\ORM\Exceptions\ModelNotFoundException;
 use Neo\Information\Validator\ValidationException;
-use Neo\Diagnostic\Exception\ExceptionTrace;
-use Neo\Presentation\View\View;
+use Neo\Diagnostic\Exception\ExceptionPage;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
 use Neo\Network\Http\Contracts\RequestContextContract;
 use Neo\Network\Http\JsonResponse;
@@ -224,9 +223,7 @@ class Handler implements ExceptionHandlerContract
 
         if ($this->debug()) {
             try {
-                $html = View::render('diagnostic::ExceptionPage', [
-                    'exception' => ExceptionTrace::from($e),
-                ]);
+                $html = ExceptionPage::render($e, $status, Response::PHRASES[$status] ?? 'Error');
 
                 return new Response($html, $status, ['Content-Type' => 'text/html; charset=UTF-8', ...$headers]);
             } catch (Throwable $renderingError) {

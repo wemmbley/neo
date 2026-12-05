@@ -28,7 +28,7 @@ final class LayoutManager
      */
     public static function resolve(Plugin $plugin, Request $request): array
     {
-        $tabs = $plugin->workspace()->tabs();
+        $tabs = $plugin->withRequest($request)->workspace()->tabs();
         $saved = self::store($plugin)->get($plugin, $request);
         $saved = is_array($saved) ? $saved : [];
 

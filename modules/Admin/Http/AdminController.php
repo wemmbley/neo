@@ -98,6 +98,11 @@ final class AdminController
     {
         [$admin, $class, $res] = $this->open($request, $resource, 'viewAny');
 
+        # Ресурс без списка: сразу форма его единственной записи.
+        if ($class::$single && ($single = $res->singleRecord()) !== null) {
+            return redirect($admin->url($resource . '/' . $single->getKey() . '/edit'));
+        }
+
         $trashed = $this->trashedMode($request, $class);
         $trashed && $this->maybePurge($class);
 
@@ -275,6 +280,10 @@ final class AdminController
         [$admin, $class, $res] = $this->open($request, $resource, 'viewAny');
         $record = $class::find($id) ?? abort(404);
         abort_unless($admin->can('view', $class, $record), 403);
+
+        if ($class::$single) {
+            return redirect($admin->url($resource . '/' . $record->getKey() . '/edit'));
+        }
 
         $rr = new ResourceRequest($request, $record, 'show');
         $values = $res->values($record);
@@ -744,7 +753,7 @@ final class AdminController
             'resource' => $class, 'slug' => $slug, 'record' => $record, 'creating' => $creating,
             'title' => $creating ? __('admin::ui.form.creating_title', ['label' => $class::label()]) : __('admin::ui.form.editing_title', ['title' => $res->title($record)]),
             'action' => $creating ? $admin->url($slug) : $admin->url($slug . '/' . $record->getKey()),
-            'cancel' => $creating ? $admin->url($slug) : $admin->url($slug . '/' . $record->getKey()),
+            'cancel' => $class::$single ? $admin->url('dashboard') : ($creating ? $admin->url($slug) : $admin->url($slug . '/' . $record->getKey())),
             'body' => $body,
             'assets' => $assets,
             'state' => json_encode($state, self::JSON),

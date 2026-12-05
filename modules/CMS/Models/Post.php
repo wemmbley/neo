@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Modules\CMS\Models;
 
-use Modules\CMS\Observers\PostObserver;
+use Modules\CMS\Observers\ContentObserver;
 use Neo\Information\Media\Concerns\InteractsWithMedia;
 use Neo\Information\Media\Contracts\HasMedia;
 use Neo\Information\Media\Models\Media;
@@ -19,17 +19,17 @@ use Neo\Information\Persistence\ORM\Model;
  * в отличие от Page Blade у записи не редактируется.
  */
 #[SoftDeletes]
-#[ObservedBy(PostObserver::class)]
+#[ObservedBy(ContentObserver::class)]
 class Post extends Model implements HasMedia
 {
     use InteractsWithMedia;
 
-    public const DRAFT = 'draft';
-    public const PUBLISHED = 'published';
-    public const SCHEDULED = 'scheduled';
-    public const ARCHIVED = 'archived';
+    public const DRAFT = Status::DRAFT;
+    public const PUBLISHED = Status::PUBLISHED;
+    public const SCHEDULED = Status::SCHEDULED;
+    public const ARCHIVED = Status::ARCHIVED;
 
-    public const STATUSES = [self::DRAFT, self::PUBLISHED, self::SCHEDULED, self::ARCHIVED];
+    public const STATUSES = Status::ALL;
 
     /** Поля, изменения которых попадают в ревизии. */
     public const REVISIONED = ['title', 'slug', 'excerpt', 'description', 'status', 'published_at'];
@@ -61,20 +61,10 @@ class Post extends Model implements HasMedia
     #[Column('deleted_at')]
     public ?string $deletedAt = null;
 
-    /**
-     * Видна ли запись посетителям. «Запланирована» становится видимой сама, когда наступило published_at:
-     * планировщик (cron) для этого не нужен.
-     */
+    /** Видна ли запись посетителям (см. Status::visible). */
     public function isVisible(?int $now = null): bool
     {
-        $now ??= time();
-        $at = $this->publishedAt !== null ? strtotime($this->publishedAt) : false;
-
-        return match ($this->status) {
-            self::PUBLISHED => $at === false || $at <= $now,
-            self::SCHEDULED => $at !== false && $at <= $now,
-            default => false,
-        };
+        return Status::visible($this->status, $this->publishedAt, $now);
     }
 
     public function registerMediaCollections(): void

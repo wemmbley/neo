@@ -70,7 +70,88 @@
 				.finally(() => box.removeAttribute('data-busy'));
 		});
 
+		customize(S);
+
 		document.dispatchEvent(new CustomEvent('admin:ready', { detail: { range: current } }));
+	}
+
+	/** Переносит id перед другим id (или в конец, если before = null). Новый массив. */
+	const moveId = (list, id, before) => {
+		const rest = list.filter((x) => x !== id);
+		const at = before === null || before === undefined ? -1 : rest.indexOf(before);
+		if (at < 0) rest.push(id); else rest.splice(at, 0, id);
+		return rest;
+	};
+
+	/**
+	 * Личная раскладка дашборда: кнопка «Настроить» включает перетаскивание виджетов (Wex createDraggable), порядок сохраняется
+	 * сразу, без кнопки «Сохранить», в БД этого администратора (POST S.layout, DELETE — сброс). Как в разделе «Мониторинг».
+	 * Виджеты узнаются по data-widget-key (Widget::key()); в режиме настройки содержимое виджета не кликается, тащится вся карточка.
+	 */
+	function customize(S) {
+		const tools = document.querySelector('[data-dash-tools]');
+		const root = document.getElementById('widgets');
+		if (!tools || !root || !S.layout) return;
+
+		const status = tools.querySelector('[data-dash-status]');
+		const editBtn = tools.querySelector('[data-dash-edit]');
+		const resetBtn = tools.querySelector('[data-dash-reset]');
+		const t = (key, fallback) => tr(S, 'dash', key, fallback);
+		let editing = false, drags = [], timer = null;
+
+		const items = () => Array.from(root.querySelectorAll('[data-widget-key]'));
+		if (items().length < 2 || typeof g.createDraggable !== 'function') { tools.hidden = true; return; }
+
+		const setStatus = (text, kind) => { status.textContent = text || ''; status.dataset.kind = kind || ''; };
+
+		const save = () => {
+			clearTimeout(timer);
+			setStatus(t('saving'), 'busy');
+			timer = setTimeout(() => {
+				post(S.layout, { o: items().map((el) => el.dataset.widgetKey) })
+					.then(() => setStatus(t('saved'), 'ok'))
+					.catch((e) => setStatus((e && e.message) || t('save_failed'), 'error'));
+			}, 350);
+		};
+
+		const stop = () => { drags.forEach((d) => d.destroy()); drags = []; };
+
+		const toggle = () => {
+			editing = !editing;
+			root.classList.toggle('is-editing', editing);
+			tools.classList.toggle('is-editing', editing);
+			editBtn.classList.toggle('is-on', editing);
+			editBtn.lastChild.textContent = editing ? t('done') : t('customize');
+			stop();
+			if (!editing) return;
+
+			// Контейнеры, в которых лежат виджеты: переставлять можно внутри своей сетки.
+			const boxes = Array.from(new Set(items().map((el) => el.parentNode)));
+
+			boxes.forEach((box) => {
+				drags.push(g.createDraggable({
+					mode: 'flow', root: box, items: '[data-widget-key]', idAttr: 'data-widget-key', handle: '[data-widget-key]',
+					on: {
+						drop: (p) => {
+							if (!p || !p.moved) return;
+							const own = Array.from(box.children).filter((el) => el.dataset && el.dataset.widgetKey);
+							const order = moveId(own.map((el) => el.dataset.widgetKey), p.id, p.before);
+							order.forEach((key) => box.appendChild(own.find((el) => el.dataset.widgetKey === key)));
+							save();
+						},
+					},
+				}));
+			});
+		};
+
+		editBtn.addEventListener('click', toggle);
+
+		resetBtn.addEventListener('click', () => {
+			if (!g.confirm(t('reset_confirm'))) return;
+			fetch(S.layout, { method: 'DELETE', credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf() } })
+				.then((r) => { if (!r.ok) throw new Error(t('save_failed')); g.location.reload(); })
+				.catch((e) => setStatus(e.message, 'error'));
+		});
 	}
 
 	/* ------------------------------------------------------------------ список */

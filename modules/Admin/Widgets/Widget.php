@@ -86,6 +86,21 @@ abstract class Widget implements Renderable
         return null;
     }
 
+    /**
+     * Постоянный ключ виджета: по нему сохраняется личный порядок виджетов администратора. По умолчанию — полное имя класса
+     * (`app-admin-widgets-totaluserswidget`). Если на дашборде два виджета одного класса, дайте им разные ключи.
+     */
+    public function key(): string
+    {
+        return strtolower(trim((string) preg_replace('/[^A-Za-z0-9_-]+/', '-', static::class), '-'));
+    }
+
+    /** Показывать ли виджет этому пользователю (права на данные виджета). Скрытый виджет не рисуется и не занимает места. */
+    public function visible(Admin $admin): bool
+    {
+        return true;
+    }
+
     # ---------------------------------------------------------------- управление виджетом из обработчиков
 
     /** Добавить классы обёртке виджета. */
@@ -130,7 +145,11 @@ abstract class Widget implements Renderable
 
     public function render(Admin $admin): string
     {
-        $id = $admin->nextWidgetId();
+        if (!$this->visible($admin)) {
+            return '';
+        }
+
+        $id = $admin->nextWidgetId($this->key());
 
         $data = $this->periodData($admin) ?? $this->data($admin);
         $this->resolved = [...$data, ...$this->extra];
@@ -140,7 +159,7 @@ abstract class Widget implements Renderable
         $classes = htmlspecialchars(implode(' ', $this->classes), ENT_QUOTES, 'UTF-8');
         $admin->rememberWidget($id, $html, $classes);
 
-        return '<div data-admin-widget="' . $id . '" class="' . $classes . '">' . $html . '</div>';
+        return '<div data-admin-widget="' . $id . '" data-widget-key="' . htmlspecialchars($this->key(), ENT_QUOTES, 'UTF-8') . '" class="' . $classes . '">' . $html . '</div>';
     }
 
     /** Данные от наблюдателя периода (onSwitch<Ключ>() или switcher()), null — использовать data(). */

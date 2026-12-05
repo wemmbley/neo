@@ -128,10 +128,13 @@ class AdminMenu
             (new $class())->leaves(new ResourceRequest($admin->request));
         }
 
-        $sections = [];
+        # Дашборд всегда первый; остальные отсеки встают по order (см. MenuSection::order()), при равенстве — как объявлены.
+        $head = [];
+        $ordered = [];
+        $seq = 0;
 
         if ($registry->dashboard() !== null) {
-            $sections[] = ['title' => null, 'items' => [[
+            $head[] = ['title' => null, 'items' => [[
                 'type' => 'link', 'label' => (string) __('admin::ui.menu.dashboard'), 'url' => $admin->url('dashboard'),
                 'icon' => '<i class="fa-solid fa-gauge"></i>', 'active' => $path === $admin->url('dashboard'),
                 'badge' => null, 'badged' => false, 'dot' => null,
@@ -142,7 +145,7 @@ class AdminMenu
             $items = self::nodes($section->nodes(), $ctx);
 
             if ($items !== []) {
-                $sections[] = ['title' => $section->label === null ? null : UI::text($section->label), 'items' => $items];
+                $ordered[] = [$section->order, $seq++, ['title' => $section->label === null ? null : UI::text($section->label), 'items' => $items]];
             }
         }
 
@@ -157,24 +160,26 @@ class AdminMenu
             }
 
             $items = self::nodes($rest, $ctx);
-            $items !== [] && $sections[] = ['title' => null, 'items' => $items];
+            $items !== [] && $ordered[] = [90, $seq++, ['title' => null, 'items' => $items]];
         }
 
-        # Раздел «Мониторинг»: пункты дают включённые плагины (config admin.plugins), каждый со своим правом.
-        $monitoring = PluginManager::menuSection($admin);
+        # Отсеки плагинов (маркетинг, очереди, мониторинг): пункты дают включённые плагины, каждый со своим правом.
+        foreach (PluginManager::menuSections($admin) as $order => $section) {
+            $ordered[] = [$order, $seq++, $section];
+        }
 
-        if ($monitoring !== null) {
-            $sections[] = $monitoring;
-        } elseif ($admin->canMonitor() && PluginManager::all() === []) {
+        if (PluginManager::all() === [] && $admin->canMonitor()) {
             # Плагины выключены: прежний пункт «Система → Мониторинг» с переходом на демон serve:monitor.
-            $sections[] = ['title' => (string) __('admin::ui.menu.system'), 'items' => [[
+            $ordered[] = [60, $seq++, ['title' => (string) __('admin::ui.menu.system'), 'items' => [[
                 'type' => 'link', 'label' => (string) __('admin::ui.menu.monitoring'), 'url' => $admin->url('monitoring'),
                 'icon' => '<i class="fa-solid fa-chart-line"></i>', 'active' => false, 'badge' => null, 'badged' => false,
                 'dot' => null, 'target' => '_blank',
-            ]]];
+            ]]]];
         }
 
-        return $sections;
+        usort($ordered, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        return [...$head, ...array_column($ordered, 2)];
     }
 
     /**

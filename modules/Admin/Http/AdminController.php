@@ -25,7 +25,10 @@ use Modules\Admin\Notifications;
 use Modules\Admin\Registry;
 use Modules\Admin\Resource;
 use Modules\Admin\ResourceRequest;
+use Modules\Admin\Dashboard;
 use Modules\Admin\Widgets\Collector;
+use Modules\Admin\Widgets\DashboardLayout;
+use Modules\Admin\Widgets\Node;
 use Modules\Admin\Widgets\Renderable;
 
 /** Все страницы админки: дашборд, список, форма, просмотр, удаление, массовые действия. Состояния не хранит. */
@@ -45,10 +48,116 @@ final class AdminController
 
         return $this->page($admin, 'admin::Pages.Dashboard', [
             'title' => \Modules\Admin\UI::text($class::$title),
-            'widgets' => $this->renderTree(Collector::collect(fn () => $dashboard->widgets()), $admin),
+            'widgets' => $this->renderTree($this->dashboardTree($dashboard, $request), $admin),
             'switch' => $this->rangeSwitch($admin),
-            'state' => json_encode(['url' => $admin->url('dashboard/widgets'), 'range' => $admin->hasRanges() ? $admin->range() : null, 'lang' => $admin->jsLang()], self::JSON),
+            'state' => json_encode([
+                'url' => $admin->url('dashboard/widgets'),
+                'layout' => $admin->url('dashboard/layout'),
+                'range' => $admin->hasRanges() ? $admin->range() : null,
+                'lang' => $admin->jsLang(),
+            ], self::JSON),
         ]);
+    }
+
+    /**
+     * Дерево дашборда: виджеты приложения + виджеты модулей (Dashboard::extend) в личном порядке администратора.
+     * Одно и то же дерево собирают страница и запрос данных, поэтому идентификаторы виджетов у них совпадают.
+     *
+     * @return list<Renderable>
+     */
+    private function dashboardTree(Dashboard $dashboard, Request $request): array
+    {
+        $tree = Collector::collect(fn () => $dashboard->widgets());
+
+        $extra = Collector::collect(static function (): array {
+            $items = [];
+
+            foreach (Dashboard::extensions() as $extension) {
+                array_push($items, ...Collector::collect($extension));
+            }
+
+            return $items;
+        });
+
+        if ($extra !== []) {
+            $adopted = false;
+
+            foreach ($tree as $node) {
+                if ($node instanceof Node && $node->adopt($extra)) {
+                    $adopted = true;
+                    break;
+                }
+            }
+
+            # В дереве приложения нет контейнера с виджетами (или оно из одних виджетов): модули идут своей сеткой.
+            if (!$adopted) {
+                $grid = $this->extensionGrid($tree, $extra);
+                $tree[] = $grid;
+            }
+        }
+
+        $order = DashboardLayout::get($request);
+
+        if ($order !== []) {
+            foreach ($tree as $node) {
+                $node instanceof Node && $node->arrange($order);
+            }
+        }
+
+        return $tree;
+    }
+
+    /**
+     * Виджеты без общего контейнера: все в одну сетку, чтобы их можно было переставлять между собой.
+     *
+     * @param list<Renderable> $tree
+     * @param list<Renderable> $extra
+     */
+    private function extensionGrid(array &$tree, array $extra): Renderable
+    {
+        $loose = array_values(array_filter($tree, static fn (Renderable $r): bool => !$r instanceof Node));
+
+        if ($loose === []) {
+            return Collector::collect(static fn () => Node::make('div', static fn () => $extra)->class('grid gap-4 md:grid-cols-2 xl:grid-cols-3'))[0];
+        }
+
+        $tree = array_values(array_filter($tree, static fn (Renderable $r): bool => $r instanceof Node));
+
+        return Collector::collect(static fn () => Node::make('div', static fn () => [...$loose, ...$extra])->class('grid gap-4 md:grid-cols-2 xl:grid-cols-3'))[0];
+    }
+
+    /** Сохранить личный порядок виджетов дашборда (JSON {"o": ["ключ", ...]}). */
+    public function dashboardLayout(Request $request): mixed
+    {
+        $this->admin($request);
+
+        $input = $request->json();
+
+        if (!is_array($input)) {
+            return response()->json(['message' => 'Bad layout'], 422);
+        }
+
+        $order = DashboardLayout::sanitize($input['o'] ?? []);
+
+        try {
+            DashboardLayout::put($request, $order);
+        } catch (\Throwable $e) {
+            kernel(\Neo\Network\Http\Contracts\ExceptionHandlerContract::class)->report($e);
+
+            return response()->json(['message' => 'Не удалось сохранить раскладку.'], 500);
+        }
+
+        return response()->json(['ok' => true, 'layout' => ['o' => $order]]);
+    }
+
+    /** Вернуть порядок виджетов по умолчанию. */
+    public function dashboardLayoutReset(Request $request): mixed
+    {
+        $this->admin($request);
+
+        DashboardLayout::forget($request);
+
+        return response()->json(['ok' => true]);
     }
 
     /** Только данные: перерисованные виджеты для выбранного диапазона. */
@@ -82,7 +191,7 @@ final class AdminController
         $class = $this->registry->dashboard() ?? abort(404);
         $dashboard = new $class();
 
-        $this->renderTree(Collector::collect(fn () => $dashboard->widgets()), $admin);
+        $this->renderTree($this->dashboardTree($dashboard, $request), $admin);
 
         return response()->json([
             'range' => $admin->range(),

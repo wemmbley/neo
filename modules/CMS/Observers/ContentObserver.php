@@ -65,7 +65,7 @@ final class ContentObserver
     private static function userId(): ?int
     {
         try {
-            $user = request()->user((string) config('admin.guard', 'web'));
+            $user = request()->user((config('admin.guard') ?: null));
 
             return $user === null ? null : (int) $user->getKey();
         } catch (\Throwable) {

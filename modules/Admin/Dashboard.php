@@ -19,6 +19,33 @@ abstract class Dashboard
 {
     public static string $title = 'admin::ui.menu.dashboard';
 
+    /** @var list<\Closure(): mixed> виджеты, которые добавляют модули (CMS и др.) */
+    private static array $extensions = [];
+
+    /**
+     * Модуль добавляет свои виджеты на дашборд, не трогая класс дашборда приложения. Виджеты встают в сетку приложения
+     * (после его виджетов), а если сетки нет, идут отдельным блоком. Модуль отключили, и его виджеты просто не добавляются.
+     *
+     *     Dashboard::extend(static fn () => [PostsWidget::make()]);   // или Widget::make() внутри замыкания
+     *
+     * @param \Closure(): mixed $widgets
+     */
+    public static function extend(\Closure $widgets): void
+    {
+        self::$extensions[] = $widgets;
+    }
+
+    /** @return list<\Closure(): mixed> */
+    public static function extensions(): array
+    {
+        return self::$extensions;
+    }
+
+    public static function flush(): void
+    {
+        self::$extensions = [];
+    }
+
     /** Дерево Node/Widget: собирается из make() внутри метода или возвращается из него. */
     abstract public function widgets(): mixed;
 

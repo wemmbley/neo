@@ -8,7 +8,7 @@
 | `Layout/Header.blade.php` | документ, `<head>` (SEO через `cms::Partials.Head`), шапка сайта |
 | `Layout/Footer.blade.php` | подвал, закрывает документ |
 | `Pages/*.blade.php` | страницы; файл создаёт админка при первом сохранении страницы, редактируется во вкладке «Прототип» |
-| `Post.blade.php` | вывод записи (переопределяет встроенный `cms::Post`) |
+| `Blog/Post.blade.php` | вывод записи: один файл на все записи (переопределяет встроенный `cms::Post`); правится во вкладке «Прототип» записи |
 
 В файле страницы доступен `$page` со всеми полями ресурса: `{{ $page->title }}`, `$page->excerpt`, `$page->seo_title`,
 `$page->image`, `$page->categories`, дополнительные поля из `app/Admin/CMS/Resources`, `{!! $page->html('поле') !!}` для документа Wysiwyg.

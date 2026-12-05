@@ -23,8 +23,6 @@ class Dashboard extends BaseDashboard
             Range::today(),
             Range::days(7)->default(),
             Range::days(30),
-            Range::months(6, 'admin.range.half_year'),
-            Range::years(1),
             Range::all(),
         ];
     }

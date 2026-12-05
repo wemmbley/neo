@@ -9,11 +9,13 @@ use Modules\Admin\Registry;
 use Modules\CMS\Admin\CmsMenu;
 use Modules\CMS\Database\Seeders\CmsRolesSeeder;
 use Modules\CMS\Models\Comment;
+use Modules\CMS\Models\Menu;
 use Modules\CMS\Models\Page;
 use Modules\CMS\Models\Post;
 use Modules\CMS\Models\Setting;
 use Modules\CMS\Models\Term;
 use Modules\CMS\Policies\CommentPolicy;
+use Modules\CMS\Policies\MenuPolicy;
 use Modules\CMS\Policies\PagePolicy;
 use Modules\CMS\Policies\PostPolicy;
 use Modules\CMS\Policies\SettingsPolicy;
@@ -85,6 +87,7 @@ class CMSServiceProvider extends ServiceProvider
         gate()->policy(Page::class, PagePolicy::class);
         gate()->policy(Comment::class, CommentPolicy::class);
         gate()->policy(Setting::class, SettingsPolicy::class);
+        gate()->policy(Menu::class, MenuPolicy::class);
 
         if (!$this->adminAvailable()) {
             return;

@@ -11,10 +11,14 @@ use Modules\Admin\Fields\Text;
 use Modules\Admin\Fields\Textarea;
 use Modules\Admin\Fields\Wysiwyg;
 use Modules\Admin\ResourceRequest;
+use Modules\CMS\Admin\Fields\BladeEditor;
 use Modules\CMS\Admin\Fields\DocPreview;
 use Modules\CMS\Admin\Fields\Permalink;
 use Modules\CMS\Models\Post;
+use Modules\CMS\Services\Revisions;
+use Modules\CMS\Services\Themes;
 use Modules\CMS\Support\DocRenderer;
+use Neo\Network\Http\Request;
 use Neo\Information\Persistence\ORM\Model;
 
 /**
@@ -26,6 +30,9 @@ class PostResource extends ContentResource
     public static ?string $model = Post::class;
     public static ?string $slug = 'posts';
     public static int $order = 10;
+
+    /** Накопленный текст Blade из вкладки «Прототип» (null: вкладки нет). */
+    private ?string $bladeBuffer = null;
 
     /** Префикс адреса записи: /post/{slug}. */
     public const PREFIX = 'post';
@@ -66,6 +73,28 @@ class PostResource extends ContentResource
         }
 
         $record = $request->record();
+        $tabs = [
+            Tab::make('cms::cms.post.tab_edit', [
+                Textarea::make('cms::cms.post.excerpt', 'excerpt')->rows(3)->rules('nullable', 'string', 'max:500')->hideFromIndex(),
+                Wysiwyg::make('cms::cms.post.description', 'description'),
+                $this->taxonomyPanel(),
+            ]),
+        ];
+
+        # «Прототип»: один Blade-файл темы (Blog/Post.blade.php) на все записи, поэтому правка видна сразу везде.
+        if ($this->canBlade()) {
+            $tabs[] = Tab::make('cms::cms.page.tab_prototype', [
+                BladeEditor::make('cms::cms.page.tab_prototype', 'blade')
+                    ->file($this->relativePath(Themes::postFile()))
+                    ->draftKey('post')
+                    ->notice('cms::cms.post.prototype_notice')
+                    ->default(Themes::postStub())
+                    ->loadUsing(static fn (Model $post): string => Themes::readPost() ?? Themes::postStub())
+                    ->saveUsing(function (Model $post, mixed $value): void {
+                        $this->bladeBuffer = str_replace("\r\n", "\n", (string) $value);
+                    }),
+            ]);
+        }
 
         return [
             ID::make()->sortable(),
@@ -76,11 +105,7 @@ class PostResource extends ContentResource
                 ->rules('nullable', 'string', 'max:180', $this->slugRule($record))
                 ->hideFromIndex(),
 
-            Tab::make('cms::cms.post.tab_edit', [
-                Textarea::make('cms::cms.post.excerpt', 'excerpt')->rows(3)->rules('nullable', 'string', 'max:500')->hideFromIndex(),
-                Wysiwyg::make('cms::cms.post.description', 'description'),
-                $this->taxonomyPanel(),
-            ]),
+            ...$tabs,
 
             $this->seoTab('title', 'excerpt', '/' . self::PREFIX . '/', $record === null ? null : ($record->getFirstMediaUrl('cover') ?: null)),
 
@@ -90,5 +115,33 @@ class PostResource extends ContentResource
 
             ...$this->publicationAsides($record, Image::make('', 'cover')->media('cover', 'thumb')->maxKb(4096)->help('cms::cms.post.cover_help')),
         ];
+    }
+
+    /** Сбрасывает накопленный Blade перед новой записью формы. */
+    public function filling(Request $request, ?Model $record, array $assign): array
+    {
+        $this->bladeBuffer = null;
+
+        return parent::filling($request, $record, $assign);
+    }
+
+    /**
+     * После общей части: правки из вкладки «Прототип» пишутся в Blog/Post.blade.php темы. Файл создаётся, только если
+     * текст отличается от того, что запись выводит сейчас (текущего файла или заготовки): просто сохранив запись,
+     * файл в теме создавать не нужно.
+     */
+    public function afterSave(Request $request, Model $model, bool $creating, string $action): mixed
+    {
+        parent::afterSave($request, $model, $creating, $action);
+
+        $buffer = $this->bladeBuffer;
+        $this->bladeBuffer = null;
+
+        if ($buffer !== null && $buffer !== '' && $this->canBlade() && $buffer !== (Themes::readPost() ?? Themes::postStub())) {
+            Themes::writePost($buffer);
+            (new Revisions())->append($model, ['blade' => ['old' => null, 'new' => null]], $this->userId($request));
+        }
+
+        return null;
     }
 }

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Modules\Admin\Plugins\Analytics;
+namespace Modules\Admin\Plugins\Profiler;
 
 use Neo\Diagnostic\Profiler\Profiler;
 
 /**
- * Вкладка «Профилировщик» видна и работает, только если профилировщик включён (APP_PROFILER)
+ * Страница «Профилировщик» и пункт меню видны и работает, только если профилировщик включён (APP_PROFILER)
  * и пользователь root или admin (auth.authorization.super_admin_role / admin_role).
  */
 final class ProfilerAccess

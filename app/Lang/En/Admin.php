@@ -3,7 +3,7 @@
 # Переводы приложения: __('admin.users.label'). Ключи используются в ресурсах, виджетах и дашборде админки.
 return [
     'groups' => [
-        'protection' => 'Security',
+        'users' => 'Users',
     ],
     'users' => [
         'email_changed' => 'Email changed. Please sign in again with the new address.',

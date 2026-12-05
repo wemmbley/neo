@@ -7,6 +7,16 @@
 @endsection
 
 @section('content')
+    <style>
+        /* Боковая колонка формы: поля ниже и теснее, чем в теле формы. */
+        aside .wsel-control { min-height: 28px !important; padding-top: 1px !important; padding-bottom: 1px !important }
+        aside .wsel-input { font-size: 12px !important; padding-top: 0 !important; padding-bottom: 0 !important }
+        aside .dp-input { min-height: 30px !important; height: 30px !important; font-size: 12px !important }
+        aside input[type=text]:not(.wsel-input):not(.dp-input), aside textarea { padding-top: .25rem !important; padding-bottom: .25rem !important; font-size: 12px !important }
+        aside label.mb-1 { font-size: 12px !important; margin-bottom: .125rem !important }
+        aside .mb-5 { margin-bottom: .6rem !important }
+    </style>
+
     <div class="mb-5 flex items-center gap-2 text-sm text-[#52606d]">
         <a href="{{ $admin->url($slug) }}" class="hover:text-[#2d7ff9]">{{ $resource::pluralLabel() }}</a>
         <i class="fa-solid fa-chevron-right text-[10px]"></i>

@@ -9,6 +9,7 @@ use Modules\Admin\Menu\MenuSection;
 use Modules\CMS\Admin\Resources\CategoryResource;
 use Modules\CMS\Admin\Resources\CommentResource;
 use Modules\CMS\Admin\Resources\CommentSettingsResource;
+use Modules\CMS\Admin\Resources\MenuResource;
 use Modules\CMS\Admin\Resources\ModerationResource;
 use Modules\CMS\Admin\Resources\PageResource;
 use Modules\CMS\Admin\Resources\PostResource;
@@ -30,6 +31,7 @@ final class CmsMenu
                 MenuItem::make('cms::cms.page.plural', PageResource::class)->label('cms::cms.page.label')->icon('file-lines'),
                 MenuItem::make('cms::cms.category.plural', CategoryResource::class)->label('cms::cms.category.label')->icon('folder-tree'),
                 MenuItem::make('cms::cms.tag.plural', TagResource::class)->label('cms::cms.tag.label')->icon('tags'),
+                MenuItem::make('cms::cms.menu.plural', MenuResource::class)->label('cms::cms.menu.label')->icon('bars'),
                 MenuItem::make('cms::cms.comment.plural', CommentResource::class)->label('cms::cms.comment.label')->icon('comments'),
                 MenuItem::make('cms::cms.comment.moderation', ModerationResource::class)->label('cms::cms.comment.label')->icon('shield-halved')->withBadge(),
             ]),

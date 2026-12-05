@@ -1,7 +1,7 @@
 {{-- Узел меню: ссылка или выпадающая группа. Группа включает узлы рекурсивно, поэтому вложенность не ограничена. --}}
 @if($node['type'] === 'group')
     <details class="admin-nav-group" @if($node['active']) open @endif>
-        <summary class="flex items-center gap-3 rounded-md px-3 py-2 text-sm transition select-none {{ $node['active'] ? 'font-medium text-[#1d2733]' : 'text-[#52606d] hover:bg-white/70 hover:text-[#1d2733]' }}">
+        <summary class="flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] transition select-none {{ $node['active'] ? 'font-medium text-[#1d2733]' : 'text-[#52606d] hover:bg-white/70 hover:text-[#1d2733]' }}">
             <span class="flex w-4 justify-center {{ $node['active'] ? 'text-[#2d7ff9]' : 'text-[#8795a8]' }}">{!! $node['icon'] !!}</span>
             <span class="truncate">{{ $node['title'] }}</span>
             {{-- Справа всегда один блок: маячок (по желанию) и стрелка. Стрелка не сдвигается, когда маячок скрывается на открытой группе. --}}

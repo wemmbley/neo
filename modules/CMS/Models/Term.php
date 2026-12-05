@@ -8,12 +8,14 @@ use Neo\Information\Media\Concerns\InteractsWithMedia;
 use Neo\Information\Media\Contracts\HasMedia;
 use Neo\Information\Media\Models\Media;
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Attributes\SoftDeletes;
 use Neo\Information\Persistence\ORM\Model;
 
 /** Термин таксономии: категория или метка. Изображение: Media, коллекция image. */
 #[SoftDeletes]
+#[DB(table: 'terms', timestamps: true)]
 class Term extends Model implements HasMedia
 {
     use InteractsWithMedia;

@@ -18,12 +18,22 @@ final class BladeEditor extends Field
     /** Путь файла относительно проекта, для подписи над редактором. */
     public string $file = '';
 
+    /** Предупреждение над редактором (например, что файл общий для всех записей). */
+    public string $notice = '';
+
     /** Ключ автосохранения черновика (id страницы или «new»). */
     public string $draftKey = 'new';
 
     public function file(string $file): static
     {
         $this->file = $file;
+
+        return $this;
+    }
+
+    public function notice(string $notice): static
+    {
+        $this->notice = \Modules\Admin\UI::text($notice);
 
         return $this;
     }

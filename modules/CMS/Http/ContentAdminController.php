@@ -65,7 +65,7 @@ final class ContentAdminController
     /** Нужен вошедший админ с любым из прав. */
     private function user(Request $request, string ...$permissions): mixed
     {
-        $user = $request->user((string) config('admin.guard', 'web'));
+        $user = $request->user((config('admin.guard') ?: null));
 
         abort_if($user === null, 403);
 

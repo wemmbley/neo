@@ -57,6 +57,15 @@ abstract class Plugin
         return [];
     }
 
+    /**
+     * Отсек бокового меню, в котором живёт пункт плагина: monitoring (по умолчанию), marketing или queues.
+     * Отсеки и их порядок описывает PluginManager::SECTIONS; свой плагин может назвать новый отсек в config admin.plugins.<id>.section.
+     */
+    public function section(): string
+    {
+        return (string) $this->settings('section', 'monitoring');
+    }
+
     /** Порядок пункта в меню: меньше — выше. */
     public function order(): int
     {

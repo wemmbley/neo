@@ -112,7 +112,7 @@ abstract class TermResource extends Resource
         $assign['slug'] = $slug !== '' ? $slug : (new PermalinkManager())->unique(static::prefix(), Slugger::slug((string) ($assign['name'] ?? '')), $record);
         $assign['taxonomy_id'] = (int) Taxonomy::ensure(static::taxonomy())->getKey();
 
-        $user = $request->user((string) config('admin.guard', 'web'));
+        $user = $request->user((config('admin.guard') ?: null));
         $user !== null && $assign['updated_by'] = (int) $user->getKey();
         $user !== null && $record === null && $assign['created_by'] = (int) $user->getKey();
 

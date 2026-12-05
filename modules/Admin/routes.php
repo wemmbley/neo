@@ -25,6 +25,8 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
             Route::get('/', fn () => redirect('/' . trim((string) config('admin.url', 'admin'), '/') . '/dashboard'))->name('home');
             Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
             Route::get('/dashboard/widgets', [AdminController::class, 'widgets'])->name('dashboard.widgets');
+            Route::post('/dashboard/layout', [AdminController::class, 'dashboardLayout'])->name('dashboard.layout');
+            Route::delete('/dashboard/layout', [AdminController::class, 'dashboardLayoutReset'])->name('dashboard.layout.reset');
 
             Route::post('/notifications/read', [AdminController::class, 'notificationsRead'])->name('notifications.read');
             Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');

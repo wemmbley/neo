@@ -191,10 +191,30 @@ abstract class ContentResource extends Resource
         ]);
     }
 
-    /** Номер вкладки SEO (нумерация с нуля): после «Содержимого». Наследник со своими вкладками переопределяет. */
+    /** Есть ли у пользователя право редактировать Blade (вкладка «Прототип»). Blade выполняет PHP на сервере. */
+    protected function canBlade(): bool
+    {
+        try {
+            $viewer = request()->user((string) config('admin.guard', 'web'));
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $viewer !== null && $viewer->hasPermissionTo((string) config('cms.page.blade_permission', 'page.blade'));
+    }
+
+    /** Номер вкладки SEO (нумерация с нуля): Содержимое, [Прототип], SEO. */
     protected function seoTabIndex(): int
     {
-        return 1;
+        return $this->canBlade() ? 2 : 1;
+    }
+
+    /** Путь файла относительно проекта: для подписи над редактором Blade. */
+    protected function relativePath(string $path): string
+    {
+        $base = rtrim(str_replace('\\', '/', base_path()), '/') . '/';
+
+        return ltrim(str_replace($base, '', str_replace('\\', '/', $path)), '/');
     }
 
     /**

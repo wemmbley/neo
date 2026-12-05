@@ -274,6 +274,7 @@ final class Profiler
     {
         $admin = trim((string) config('admin.url', 'admin'), '/');
         $patterns = (array) config('profiler.ignore', ['Resources/*', 'favicon.ico']);
+        $patterns[] = $admin . '/monitoring/profiler*';
         $patterns[] = $admin . '/monitoring/analytics/profiler*';
 
         foreach ($patterns as $pattern) {

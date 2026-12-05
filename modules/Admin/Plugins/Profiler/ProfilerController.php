@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Modules\Admin\Plugins\Analytics;
+namespace Modules\Admin\Plugins\Profiler;
 
 use Modules\Admin\Plugins\Http\Pages;
 use Neo\Diagnostic\Profiler\Arms;
@@ -12,12 +12,35 @@ use Neo\Network\Http\Request;
 use Neo\Network\Http\Routing\Router;
 
 /**
- * Аналитика → Профилировщик: профили конкретного роута (граф вызовов, самое долгое).
+ * Мониторинг → Профилировщик: профили конкретного роута (граф вызовов, самое долгое).
  * JSON-эндпоинты для admin-monitor-profiler.js. Доступ: профилировщик включён и пользователь root или admin.
  */
 final class ProfilerController
 {
     private const array SKIP_METHODS = ['HEAD', 'OPTIONS'];
+
+    /** Страница плагина: вкладка с роутом, графом вызовов и историей запусков. */
+    public function index(Request $request): mixed
+    {
+        [$admin, $plugin] = Pages::open($request, 'profiler');
+
+        abort_unless(ProfilerAccess::enabled(), 404);
+
+        $base = 'monitoring/profiler';
+        $config = [
+            'routes' => $admin->url($base . '/routes'),
+            'runs' => $admin->url($base . '/runs'),
+            'run' => $admin->url($base . '/run'),
+            'arm' => $admin->url($base . '/arm'),
+            'disarm' => $admin->url($base . '/disarm'),
+            'forget' => $admin->url($base . '/forget'),
+            'admin' => '/' . trim((string) config('admin.url', 'admin'), '/'),
+        ];
+
+        return Pages::render($request, $admin, $plugin, 'admin::Plugins.Profiler.Page', [
+            'config' => json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP),
+        ]);
+    }
 
     /** Роуты с профилями, зарегистрированные роуты, взведённые роуты и состояние xhprof. */
     public function routes(Request $request): mixed
@@ -99,7 +122,7 @@ final class ProfilerController
 
     private function open(Request $request): ProfileStore
     {
-        [$admin] = Pages::open($request, 'analytics');
+        [$admin] = Pages::open($request, 'profiler');
 
         abort_unless(ProfilerAccess::enabled(), 404);
         abort_unless(ProfilerAccess::allows($admin->user()), 403);
@@ -128,7 +151,7 @@ final class ProfilerController
      */
     private function registered(): array
     {
-        $admin = '/' . trim((string) config('admin.url', 'admin'), '/') . '/monitoring/analytics/profiler';
+        $admin = '/' . trim((string) config('admin.url', 'admin'), '/') . '/monitoring/profiler';
         $list = [];
 
         foreach (kernel(Router::class)->getRoutes()->getRoutes() as $route) {

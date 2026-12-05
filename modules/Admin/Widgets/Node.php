@@ -81,6 +81,70 @@ final class Node implements Renderable
         return $this;
     }
 
+    /**
+     * Добавляет элементы в первый (в глубину) контейнер, где уже лежат виджеты: так виджеты модулей встают в ту же сетку,
+     * что и виджеты приложения. Возвращает false, если такого контейнера нет.
+     *
+     * @param list<Renderable> $items
+     */
+    public function adopt(array $items): bool
+    {
+        foreach ($this->children as $child) {
+            if ($child instanceof Widget) {
+                array_push($this->children, ...$items);
+
+                return true;
+            }
+        }
+
+        foreach ($this->children as $child) {
+            if ($child instanceof self && $child->adopt($items)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Расставляет виджеты по сохранённому порядку ключей (Widget::key()). Места, занятые виджетами, остаются теми же,
+     * меняется только то, какой виджет в каком месте стоит; неизвестные ключи идут после известных в прежнем порядке.
+     * Узлы между виджетами остаются на своих местах.
+     *
+     * @param list<string> $order
+     */
+    public function arrange(array $order): void
+    {
+        $slots = [];
+        $widgets = [];
+
+        foreach ($this->children as $i => $child) {
+            if ($child instanceof Widget) {
+                $slots[] = $i;
+                $widgets[] = $child;
+            } elseif ($child instanceof self) {
+                $child->arrange($order);
+            }
+        }
+
+        if (count($widgets) < 2) {
+            return;
+        }
+
+        $rank = array_flip($order);
+        $keyed = [];
+
+        foreach ($widgets as $n => $widget) {
+            $keyed[] = [$rank[$widget->key()] ?? PHP_INT_MAX, $n, $widget];
+        }
+
+        usort($keyed, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+
+        foreach ($slots as $n => $slot) {
+            $this->children[$slot] = $keyed[$n][2];
+        }
+    }
+
     public function render(Admin $admin): string
     {
         $attributes = $this->attributes;

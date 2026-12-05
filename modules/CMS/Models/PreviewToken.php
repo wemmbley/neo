@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Modules\CMS\Models;
 
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Model;
 
 /** Приватная ссылка предпросмотра. В БД только sha256 токена. */
+#[DB(table: 'preview_tokens', timestamps: false)]
 class PreviewToken extends Model
 {
     #[PrimaryKey]

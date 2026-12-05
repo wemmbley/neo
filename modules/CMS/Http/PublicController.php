@@ -17,7 +17,7 @@ use Neo\Network\Http\Request;
 /**
  * Публичные страницы: записи /post/{slug}, страницы в корне (/about), приватный предпросмотр /preview/{token}.
  * Старый адрес отвечает 308 на актуальный; неопубликованное (и ещё не наступившее по дате) отдаёт 404.
- * Вывод берётся из темы, если она его переопределила (Post.blade.php), иначе из встроенного cms::Post.
+ * Запись выводится файлом темы Blog/Post.blade.php, а если его нет, встроенным cms::Post.
  */
 final class PublicController
 {
@@ -93,7 +93,7 @@ final class PublicController
     private function render(Post|Page $entity, bool $preview): string
     {
         if ($entity instanceof Post) {
-            return (string) view(Themes::view('Post', 'cms::Post'), $this->posts->data($entity, $preview));
+            return (string) view(Themes::postView(), $this->posts->data($entity, $preview));
         }
 
         abort_if(!Themes::exists($entity->template), 404);

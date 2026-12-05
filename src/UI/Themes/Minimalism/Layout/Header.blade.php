@@ -15,8 +15,12 @@
     <header class="border-b border-slate-200">
         <div class="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-4">
             <a href="/" class="text-lg font-semibold tracking-tight text-slate-900">{{ $siteName }}</a>
-            <nav class="flex items-center gap-5 text-sm text-slate-600">
-                <a href="/" class="hover:text-slate-900">{{ __('cms::cms.theme.home') }}</a>
+            <nav>
+                @if(cms_menu('main') !== [])
+                    @include('cms::Partials.Menu', ['items' => cms_menu('main')])
+                @else
+                    <a href="/" class="text-sm text-slate-600 hover:text-slate-900">{{ __('cms::cms.theme.home') }}</a>
+                @endif
             </nav>
         </div>
     </header>

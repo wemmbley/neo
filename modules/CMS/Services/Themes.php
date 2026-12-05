@@ -73,14 +73,58 @@ final class Themes
         return $content === false ? null : $content;
     }
 
-    /** Записывает Blade-файл атомарно (временный файл и rename) и сбрасывает кэш скомпилированных шаблонов. */
+    /** Записывает Blade-файл страницы (см. writeFile). */
     public static function write(string $template, string $content): void
+    {
+        self::writeFile(self::file($template), $content);
+    }
+
+    /** Папка записей внутри темы (config cms.post.directory, по умолчанию Blog). */
+    public static function postDir(): string
+    {
+        return self::path() . DIRECTORY_SEPARATOR . trim((string) config('cms.post.directory', 'Blog'), '/\\');
+    }
+
+    /** Blade-файл записей темы: Blog/Post.blade.php. Один на все записи. */
+    public static function postFile(): string
+    {
+        return self::postDir() . DIRECTORY_SEPARATOR . trim((string) config('cms.post.template', 'Post'), '/\\') . '.blade.php';
+    }
+
+    /** Содержимое Blade-файла записей или null, если тема его не содержит (тогда работает встроенный cms::Post). */
+    public static function readPost(): ?string
+    {
+        $content = is_file(self::postFile()) ? file_get_contents(self::postFile()) : false;
+
+        return $content === false ? null : $content;
+    }
+
+    public static function writePost(string $content): void
+    {
+        self::writeFile(self::postFile(), $content);
+    }
+
+    /** Заготовка Blade-файла записей (config cms.post.stub): с неё начинается «Прототип» записи, пока файла в теме нет. */
+    public static function postStub(): string
+    {
+        return (string) config('cms.post.stub', '');
+    }
+
+    /** view записей: theme::Blog.Post, если файл есть в теме, иначе встроенный cms::Post. */
+    public static function postView(): string
+    {
+        return is_file(self::postFile())
+            ? 'theme::' . trim((string) config('cms.post.directory', 'Blog'), '/\\') . '.' . trim((string) config('cms.post.template', 'Post'), '/\\')
+            : 'cms::Post';
+    }
+
+    /** Записывает файл атомарно (временный файл и rename) и сбрасывает кэш скомпилированных шаблонов. */
+    public static function writeFile(string $file, string $content): void
     {
         if (strlen($content) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Blade-файл слишком большой.');
         }
 
-        $file = self::file($template);
         $dir = dirname($file);
 
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir)) {
@@ -139,15 +183,6 @@ final class Themes
         }
 
         return $name;
-    }
-
-    /**
-     * view для сущности: шаблон темы, если он есть, иначе встроенный запасной. Так тема переопределяет вывод записи:
-     * положила Post.blade.php, значит используется он; нет, значит cms::Post.
-     */
-    public static function view(string $logical, string $fallback): string
-    {
-        return is_file(self::path() . DIRECTORY_SEPARATOR . $logical . '.blade.php') ? 'theme::' . $logical : $fallback;
     }
 
     private static function taken(string $name, ?Page $except): bool

@@ -10,10 +10,6 @@
     <script src="{{ $admin->asset('JS/admin-workspace.js') }}"></script>
     <script src="{{ $admin->asset('JS/admin-monitor.js') }}"></script>
     <script src="{{ $admin->asset('JS/admin-monitor-analytics.js') }}"></script>
-    @if ($profiler)
-        <script src="{{ $admin->asset('JS/neo-profile-view.js') }}"></script>
-        <script src="{{ $admin->asset('JS/admin-monitor-profiler.js') }}"></script>
-    @endif
     <script type="application/json" id="an-config">{!! $config !!}</script>
     <script>AdminAnalytics.boot(document.querySelector('[data-ws]'), JSON.parse(document.getElementById('an-config').textContent))</script>
 @endsection

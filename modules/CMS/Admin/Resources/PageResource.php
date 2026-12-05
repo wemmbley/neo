@@ -72,24 +72,6 @@ class PageResource extends ContentResource
         return array_values(array_map('strtolower', (array) config('cms.page.reserved', [])));
     }
 
-    /** Есть ли у пользователя право редактировать Blade (вкладка «Прототип»). */
-    protected function canBlade(): bool
-    {
-        try {
-            $viewer = request()->user((string) config('admin.guard', 'web'));
-        } catch (\Throwable) {
-            return false;
-        }
-
-        return $viewer !== null && $viewer->hasPermissionTo((string) config('cms.page.blade_permission', 'page.blade'));
-    }
-
-    /** Порядок вкладок: Содержимое, [Прототип], SEO, Предпросмотр. */
-    protected function seoTabIndex(): int
-    {
-        return $this->canBlade() ? 2 : 1;
-    }
-
     /**
      * Дополнительные поля страницы (вкладка «Содержимое»). Переопределите в app/Admin/CMS/Resources/PageResource.php:
      * они сохраняются в pages.data и доступны в Blade как $page->имя.
@@ -124,7 +106,7 @@ class PageResource extends ContentResource
             $template = $record === null ? '' : (string) $record->getAttribute('template');
             $tabs[] = Tab::make('cms::cms.page.tab_prototype', [
                 BladeEditor::make('cms::cms.page.tab_prototype', 'blade')
-                    ->file($template !== '' ? $this->relative(Themes::file($template)) : $this->relative(Themes::pagesDir()) . '/…')
+                    ->file($template !== '' ? $this->relativePath(Themes::file($template)) : $this->relativePath(Themes::pagesDir()) . '/…')
                     ->draftKey($record === null ? 'new' : (string) $record->getKey())
                     ->default(Themes::stub())
                     ->loadUsing(static fn (Model $page): string => Themes::read((string) $page->getAttribute('template')) ?? Themes::stub())
@@ -241,12 +223,5 @@ class PageResource extends ContentResource
         $walk($this->extraFields(new ResourceRequest($request, $record)));
 
         return $names;
-    }
-
-    private function relative(string $path): string
-    {
-        $base = rtrim(str_replace('\\', '/', base_path()), '/') . '/';
-
-        return ltrim(str_replace($base, '', str_replace('\\', '/', $path)), '/');
     }
 }

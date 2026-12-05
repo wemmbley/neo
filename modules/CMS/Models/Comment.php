@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\CMS\Models;
 
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Model;
 
@@ -12,6 +13,7 @@ use Neo\Information\Persistence\ORM\Model;
  * Комментарий к любой сущности (запись, страница, товар): commentable_type + commentable_id.
  * Иерархия через parent_id. Статусы: pending (ждёт модерации), approved, rejected, spam, trash.
  */
+#[DB(table: 'comments', timestamps: true)]
 class Comment extends Model
 {
     public const PENDING = 'pending';

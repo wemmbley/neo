@@ -1,4 +1,9 @@
 <div class="mb-2" data-cms-editor data-key="{{ $field->draftKey }}">
+    @if($field->notice)
+        <div class="mb-3 flex items-start gap-2 rounded-md border border-[#f0d98a] bg-[#fff7e0] px-3 py-2 text-sm text-[#7a5b00]">
+            <i class="fa-solid fa-triangle-exclamation mt-0.5"></i><span>{{ $field->notice }}</span>
+        </div>
+    @endif
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[#52606d]">
         <span class="font-mono">{{ $field->file }}</span>
         <span class="hidden items-center gap-1.5 text-amber-700" data-ed-dirty><span class="inline-block h-2 w-2 rounded-full bg-amber-500"></span>{{ __('cms::cms.editor.unsaved') }}</span>

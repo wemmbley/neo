@@ -27,6 +27,7 @@ final class CmsRolesSeeder extends Seeder
         'page.blade',   // редактор Blade страницы: исполняет PHP на сервере, поэтому только admin и root
         'seo.edit',
         'comment.moderate',
+        'menu.manage',   // меню сайта: admin и root
         'settings.manage',   // настройки сайта и комментариев: admin и root
         'visitors.view',
     ];

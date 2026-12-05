@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Modules\CMS\Models;
 
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Model;
 
 /** Вид таксономии: category (иерархичная, вертикальная) или tag (плоская, горизонтальная). */
+#[DB(table: 'taxonomies', timestamps: true)]
 class Taxonomy extends Model
 {
     public const CATEGORY = 'category';

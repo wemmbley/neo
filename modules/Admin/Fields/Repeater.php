@@ -14,7 +14,7 @@ use Neo\Network\Http\Request;
  *
  *     Repeater::make('Items')->fields([Text::make('Title')->rules('required'), Number::make('Qty')]);
  *
- * Внутри поддерживаются Text, Textarea, Number, Boolean, Color, File и Image. Строки переставляются мышью за ручку;
+ * Внутри поддерживаются Text, Textarea, Number, Boolean, Choice, Color, File и Image. Строки переставляются мышью за ручку;
  * у каждой есть служебный ключ `_k`: по нему файловые поля строки находят свои input'ы и прежние файлы.
  *
  *     Repeater::make('Gallery')->fields([Image::make('Image')->rules('required'), Text::make('Caption')]);
@@ -54,7 +54,7 @@ final class Repeater extends Field
     public function fields(array $fields): static
     {
         foreach ($fields as $field) {
-            if (!$field instanceof Text && !$field instanceof Number && !$field instanceof Boolean && !$field instanceof Color && !$field instanceof File) {
+            if (!$field instanceof Text && !$field instanceof Number && !$field instanceof Boolean && !$field instanceof Color && !$field instanceof File && !$field instanceof Choice) {
                 throw new InvalidArgumentException("Repeater «{$this->name}»: поле «{$field->name}» (" . $field::class . ") внутри повторителя не поддерживается.");
             }
         }

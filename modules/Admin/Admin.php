@@ -127,6 +127,7 @@ final class Admin
     {
         return [
             'common' => __('admin::ui.common'),
+            'dash' => __('admin::ui.dash'),
             'table' => __('admin::ui.table'),
             'operators' => __('admin::ui.operators'),
             'actions' => __('admin::ui.actions'),
@@ -322,8 +323,14 @@ final class Admin
 
     # ---------------------------------------------------------------- виджеты
 
-    public function nextWidgetId(): string
+    public function nextWidgetId(?string $key = null): string
     {
+        # Идентификатор по ключу виджета, а не по номеру: администратор переставляет виджеты, и номера на странице
+        # перестали бы совпадать с теми, что отдаёт сервер при смене периода. Повторный ключ получает номер.
+        if ($key !== null && $key !== '' && !isset($this->widgetBag['k-' . $key])) {
+            return 'k-' . $key;
+        }
+
         return 'w' . (++$this->widgetSeq);
     }
 

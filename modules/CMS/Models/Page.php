@@ -9,6 +9,7 @@ use Neo\Information\Media\Concerns\InteractsWithMedia;
 use Neo\Information\Media\Contracts\HasMedia;
 use Neo\Information\Media\Models\Media;
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\ObservedBy;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Attributes\SoftDeletes;
@@ -20,6 +21,7 @@ use Neo\Information\Persistence\ORM\Model;
  */
 #[SoftDeletes]
 #[ObservedBy(ContentObserver::class)]
+#[DB(table: 'pages', timestamps: true)]
 class Page extends Model implements HasMedia
 {
     use InteractsWithMedia;

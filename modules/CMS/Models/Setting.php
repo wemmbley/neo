@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Modules\CMS\Models;
 
 use Neo\Information\Persistence\ORM\Attributes\Column;
+use Neo\Information\Persistence\ORM\Attributes\DB;
 use Neo\Information\Persistence\ORM\Attributes\PrimaryKey;
 use Neo\Information\Persistence\ORM\Model;
 
 /** Группа настроек CMS (site, comments): значения в data (JSON). */
+#[DB(table: 'cms_settings', timestamps: true)]
 class Setting extends Model
 {
     #[PrimaryKey]

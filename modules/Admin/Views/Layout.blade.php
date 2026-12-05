@@ -25,7 +25,7 @@
         .admin-card .dt-panel { border-color: #e1e6ee; box-shadow: 0 6px 18px rgba(16, 24, 40, .08) }
 
         /* Отсеки меню: заголовок и отступ вниз до следующего отсека. */
-        .admin-nav-section { margin-bottom: 1.4rem }
+        .admin-nav-section { margin-bottom: .85rem }
         .admin-nav-section:last-child { margin-bottom: 0 }
 
         /* Галка и переключатель (поле Boolean). Нативный чекбокс скрыт, рисуем свой; фокус и disabled сохраняются. */

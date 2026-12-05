@@ -8,6 +8,7 @@ use Modules\Admin\Admin;
 use Modules\Admin\Plugins\Analytics\AnalyticsPlugin;
 use Modules\Admin\Plugins\Logs\LogsPlugin;
 use Modules\Admin\Plugins\Performance\PerformancePlugin;
+use Modules\Admin\Plugins\Profiler\ProfilerPlugin;
 use Modules\Admin\Plugins\Queues\QueuesPlugin;
 use Neo\Network\Http\Facades\Route;
 
@@ -23,7 +24,18 @@ final class PluginManager
         'analytics' => AnalyticsPlugin::class,
         'performance' => PerformancePlugin::class,
         'logs' => LogsPlugin::class,
+        'profiler' => ProfilerPlugin::class,
         'queues' => QueuesPlugin::class,
+    ];
+
+    /**
+     * Отсеки бокового меню, которые наполняют плагины: ключ => [порядок отсека в меню, ключ перевода заголовка].
+     * Меньше — выше. Порядок остальных отсеков: MenuSection::order().
+     */
+    public const SECTIONS = [
+        'marketing' => [30, 'monitor::plugins.sections.marketing'],
+        'queues' => [40, 'monitor::plugins.sections.queues'],
+        'monitoring' => [60, 'monitor::plugins.sections.monitoring'],
     ];
 
     /** @var array<string, Plugin>|null */
@@ -107,22 +119,32 @@ final class PluginManager
     }
 
     /**
-     * Отсек меню «Мониторинг» или null, если доступных плагинов нет.
+     * Отсеки меню, которые дают плагины («Маркетинг», «Очереди», «Мониторинг»): порядок отсека => отсек.
+     * Отсек без доступных пользователю плагинов не показывается.
      *
-     * @return array{title: string, items: list<array<string, mixed>>}|null
+     * @return array<int, array{title: string, items: list<array<string, mixed>>}>
      */
-    public static function menuSection(Admin $admin): ?array
+    public static function menuSections(Admin $admin): array
     {
         $path = '/' . trim($admin->request->path(), '/');
-        $items = [];
+        $grouped = [];
 
         foreach (self::all() as $plugin) {
             if ($plugin->can($admin)) {
-                array_push($items, ...$plugin->menu($admin, $path));
+                $key = array_key_exists($plugin->section(), self::SECTIONS) ? $plugin->section() : 'monitoring';
+                $grouped[$key] = [...($grouped[$key] ?? []), ...$plugin->menu($admin, $path)];
             }
         }
 
-        return $items === [] ? null : ['title' => (string) __('monitor::plugins.section'), 'items' => $items];
+        $out = [];
+
+        foreach (self::SECTIONS as $key => [$order, $title]) {
+            if (!empty($grouped[$key])) {
+                $out[$order] = ['title' => (string) __($title), 'items' => $grouped[$key]];
+            }
+        }
+
+        return $out;
     }
 
     /** Для тестов и admin:flush. */

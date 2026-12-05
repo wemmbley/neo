@@ -4,6 +4,11 @@
 # Отдельный неймспейс monitor, чтобы свой комплект админки (admin:publish lang) не затирал эти строки.
 return [
     'section' => 'Monitoring',
+    'sections' => [
+        'marketing' => 'Marketing',
+        'queues' => 'Queues',
+        'monitoring' => 'Monitoring',
+    ],
     'min' => 'min',
     'ws' => [
         'drag' => 'Drag',
@@ -78,7 +83,6 @@ return [
             'issues' => 'Issues',
             'events' => 'Events',
             'setup' => 'Setup',
-            'profiler' => 'Profiler',
         ],
         'widgets' => [
             'kpi' => 'Key figures',
@@ -98,9 +102,17 @@ return [
             'custom' => 'Custom events',
             'stream' => 'Event stream',
             'snippet' => 'Site snippet',
-            'profiler_route' => 'Route',
-            'profiler_graph' => 'Call graph',
-            'profiler_history' => 'Run history',
+        ],
+    ],
+    'profiler' => [
+        'label' => 'Profiler',
+        'tabs' => [
+            'profiler' => 'Profiler',
+        ],
+        'widgets' => [
+            'route' => 'Route',
+            'graph' => 'Call graph',
+            'history' => 'Run history',
         ],
     ],
     'logs' => [
@@ -124,7 +136,7 @@ return [
         'label' => 'Queues',
         'title' => 'Queues',
         'tabs' => [
-            'overview' => 'Overview',
+            'overview' => 'Queues',
             'jobs' => 'Jobs',
             'failed' => 'Failed',
             'workers' => 'Workers',

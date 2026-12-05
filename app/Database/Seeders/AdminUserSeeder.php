@@ -28,6 +28,6 @@ class AdminUserSeeder extends Seeder
 
         $user->trashed() && $user->restore();
 
-        $user->assignRole('admin');
+        $user->assignRole('root');
     }
 }

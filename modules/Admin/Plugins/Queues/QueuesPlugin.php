@@ -10,9 +10,9 @@ use Modules\Admin\Plugins\Workspace\Workspace;
 use Neo\Network\Http\Facades\Route;
 
 /**
- * Мониторинг → Очереди: что сейчас делает очередь задач (по аналогии с Laravel Telescope / Horizon, базовый набор).
+ * Очереди: что сейчас делает очередь задач (по аналогии с Laravel Telescope / Horizon, базовый набор).
  *
- *   Обзор          размеры очередей, пропускная способность за час, ошибки, время выполнения и ожидания, топ задач
+ *   Очереди        размеры очередей, пропускная способность за час, ошибки, время выполнения и ожидания, топ задач
  *   Задачи         история попыток (успех, повтор, провал) с поиском, ожидающие/отложенные задачи (драйвер database)
  *   Провалившиеся  failed_jobs: исключение, повторить, удалить, повторить все
  *   Воркеры        живые процессы `php cli serve:queue`: статус, текущая задача, счётчики, память
@@ -57,13 +57,19 @@ final class QueuesPlugin extends Plugin
         return $permission === '' || ($user !== null && method_exists($user, 'hasPermissionTo') && $user->hasPermissionTo($permission));
     }
 
-    /** Выпадающий список: все вкладки очередей помещаются в один пункт меню. */
+    /** Отдельный отсек «Очереди». */
+    public function section(): string
+    {
+        return (string) $this->settings('section', 'queues');
+    }
+
+    /** Обычный список ссылок (не выпадающий): Очереди, Задачи, Провалившиеся, Воркеры. */
     public function menu(Admin $admin, string $path): array
     {
         $items = [];
+        $icons = ['overview' => 'fa-solid fa-layer-group', 'jobs' => 'fa-solid fa-list-check', 'failed' => 'fa-solid fa-circle-xmark', 'workers' => 'fa-solid fa-microchip'];
 
         foreach (['overview' => '', 'jobs' => 'jobs', 'failed' => 'failed', 'workers' => 'workers'] as $key => $suffix) {
-            $icons = ['overview' => 'fa-solid fa-gauge', 'jobs' => 'fa-solid fa-list-check', 'failed' => 'fa-solid fa-circle-xmark', 'workers' => 'fa-solid fa-microchip'];
             $url = $this->url($suffix);
             $item = $this->link($this->t('tabs.' . $key), $url, $icons[$key], $path);
             # Пункты ведут на разные адреса одной страницы: активен только точный.
@@ -71,11 +77,7 @@ final class QueuesPlugin extends Plugin
             $items[] = $item;
         }
 
-        return [[
-            'type' => 'group', 'title' => $this->label(), 'icon' => '<i class="' . $this->icon() . '"></i>',
-            'active' => in_array(true, array_column($items, 'active'), true),
-            'badged' => false, 'dot' => null, 'items' => $items,
-        ]];
+        return $items;
     }
 
     public function routes(): void

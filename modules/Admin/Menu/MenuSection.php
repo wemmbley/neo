@@ -17,6 +17,9 @@ final class MenuSection
     /** @var list<MenuNode> */
     private array $nodes;
 
+    /** Место отсека в меню: меньше — выше. Отсеки с одинаковым значением идут в порядке объявления. */
+    public int $order = 50;
+
     /** @param callable|array<int, MenuNode> $children */
     private function __construct(public readonly ?string $label, callable|array $children)
     {
@@ -28,6 +31,17 @@ final class MenuSection
     public static function make(?string $label, callable|array $children): self
     {
         return new self($label, $children);
+    }
+
+    /**
+     * Позиция отсека в меню (по умолчанию 50). Ориентиры: контент 10, пользователи 20, маркетинг 30, очереди 40,
+     * мониторинг 60, ресурсы вне описания меню 90, настройки 100 (всегда в самом конце).
+     */
+    public function order(int $order): self
+    {
+        $this->order = $order;
+
+        return $this;
     }
 
     /** @return list<MenuNode> */

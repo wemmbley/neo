@@ -39,6 +39,36 @@ return [
     ],
 
     #
+    # Записи. Один Blade-файл на все записи темы: {тема}/Blog/Post.blade.php (вкладка «Прототип» записи правит именно его).
+    # Пока файла нет, запись выводит встроенный cms::Post. stub: с чего начинается «Прототип», если файла ещё нет.
+    #
+    'post' => [
+        'directory' => 'Blog',
+        'template' => 'Post',
+        'stub' => <<<'BLADE'
+@include('theme::Layout.Header')
+
+<main class="mx-auto w-full max-w-3xl px-4 py-12">
+    <article itemscope itemtype="http://schema.org/NewsArticle">
+        <meta itemprop="mainEntityOfPage" content="{{ $seo['url'] }}">
+        <meta itemprop="author" content="{{ $siteName }}">
+        <meta itemprop="publisher" content="{{ $siteName }}">
+        @if($cover)<meta itemprop="image" content="{{ $cover }}">@endif
+        <h1 class="text-4xl font-semibold leading-tight tracking-tight" itemprop="headline">{{ $title }}</h1>
+        <div class="mt-3 text-sm text-slate-500">
+            <time class="time sct" itemprop="datePublished" content="{{ $published['iso'] }}" data-format="%j% %m% %y%, %h%:%i% %tz%" datetime="{{ $published['datetime'] }}">{{ $published['text'] }}</time>
+            <meta itemprop="dateModified" content="{{ $modified['iso'] }}">
+        </div>
+        @if($cover)<img class="mt-8 w-full rounded-lg" src="{{ $cover }}" alt="{{ $title }}">@endif
+        <div class="mt-8 space-y-4 text-lg leading-relaxed" itemprop="articleBody">{!! $html !!}</div>
+    </article>
+</main>
+
+@include('theme::Layout.Footer')
+BLADE,
+    ],
+
+    #
     # Страницы. Эти настройки можно переопределить в app/Config/CMS/Page.php (вернуть массив с нужными ключами).
     #
     'page' => [
@@ -84,6 +114,15 @@ BLADE,
             'max_depth' => 3,                     // глубина ответов
             'rate_limit' => 5,                    // комментариев с одного IP за 10 минут
         ],
+    ],
+
+    #
+    # Свои сущности для пунктов меню типа «resource» (товары, фотоальбомы и т.д.):
+    #   'products' => ['label' => 'Товар', 'items' => fn (): array => [12 => 'Кружка'], 'url' => fn (string $id): ?string => '/shop/' . $id],
+    # Пункт хранится как «products:12», адрес вычисляет url().
+    #
+    'menus' => [
+        'resources' => [],
     ],
 
     #

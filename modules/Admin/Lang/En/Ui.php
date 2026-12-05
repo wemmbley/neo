@@ -70,6 +70,17 @@ return [
         'refresh_failed' => 'Could not refresh the data.',
         'confirm' => 'Are you sure?',
     ],
+    'dash' => [
+        'customize' => 'Customize',
+        'customize_hint' => 'Rearrange widgets by dragging',
+        'reset' => 'Reset',
+        'reset_confirm' => 'Restore the default widget order?',
+        'saving' => 'Saving…',
+        'saved' => 'Saved',
+        'save_failed' => 'Could not save',
+        'drag' => 'Drag',
+        'done' => 'Done',
+    ],
     'login' => [
         'title' => 'Sign in',
         'heading' => 'Sign in to the control panel',

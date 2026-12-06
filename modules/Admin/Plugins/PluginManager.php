@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\Admin\Plugins;
 
 use Modules\Admin\Admin;
+use Modules\Admin\AdminMenu;
 use Modules\Admin\Plugins\Analytics\AnalyticsPlugin;
 use Modules\Admin\Plugins\Logs\LogsPlugin;
 use Modules\Admin\Plugins\Performance\PerformancePlugin;
@@ -13,7 +14,7 @@ use Modules\Admin\Plugins\Queues\QueuesPlugin;
 use Neo\Network\Http\Facades\Route;
 
 /**
- * Реестр плагинов админки (раздел «Мониторинг»). Читает config admin.plugins один раз на процесс.
+ * Реестр плагинов админки (список «Система → Мониторинг» в меню). Читает config admin.plugins один раз на процесс.
  *
  * Встроенные: analytics, performance, logs, queues. Свои: 'id' => ['class' => MyPlugin::class].
  */
@@ -29,8 +30,8 @@ final class PluginManager
     ];
 
     /**
-     * Отсеки бокового меню, которые наполняют плагины: ключ => [порядок отсека в меню, ключ перевода заголовка].
-     * Меньше — выше. Порядок остальных отсеков: MenuSection::order().
+     * Куда плагин кладёт пункт (Plugin::section()): ключ => [порядок, ключ перевода]. В меню «marketing» и «monitoring» —
+     * это список «Мониторинг», «queues» — список «Очереди» (оба внутри «Система»); см. menuSections().
      */
     public const SECTIONS = [
         'marketing' => [30, 'monitor::plugins.sections.marketing'],
@@ -119,32 +120,51 @@ final class PluginManager
     }
 
     /**
-     * Отсеки меню, которые дают плагины («Маркетинг», «Очереди», «Мониторинг»): порядок отсека => отсек.
-     * Отсек без доступных пользователю плагинов не показывается.
+     * Пункты плагинов в боковом меню: всё живёт в выпадающем списке «Система» двумя вложенными списками —
+     * «Очереди» и «Мониторинг» (аналитика, производительность, логи, профилировщик). Список «Система» один на всё меню:
+     * сюда же модули кладут свои пункты (слот `system`), AdminMenu их сливает. Группа без доступных пользователю плагинов не показывается.
      *
-     * @return array<int, array{title: string, items: list<array<string, mixed>>}>
+     * Возвращает порядок отсека => отсек (отсек без заголовка встаёт в общий список меню).
+     *
+     * @return array<int, array{title: ?string, items: list<array<string, mixed>>}>
      */
     public static function menuSections(Admin $admin): array
     {
         $path = '/' . trim($admin->request->path(), '/');
-        $grouped = [];
+        $grouped = ['queues' => [], 'monitoring' => []];
 
         foreach (self::all() as $plugin) {
-            if ($plugin->can($admin)) {
-                $key = array_key_exists($plugin->section(), self::SECTIONS) ? $plugin->section() : 'monitoring';
-                $grouped[$key] = [...($grouped[$key] ?? []), ...$plugin->menu($admin, $path)];
+            if (!$plugin->can($admin)) {
+                continue;
+            }
+
+            # Раньше у аналитики был свой отсек «Маркетинг»: теперь она, как и всё остальное, в «Мониторинге».
+            $key = $plugin->section() === 'queues' ? 'queues' : 'monitoring';
+
+            foreach ($plugin->menu($admin, $path) as $node) {
+                $node['pos'] ??= $plugin->order();
+                $grouped[$key][] = $node;
             }
         }
 
-        $out = [];
+        $groups = [];
 
-        foreach (self::SECTIONS as $key => [$order, $title]) {
-            if (!empty($grouped[$key])) {
-                $out[$order] = ['title' => (string) __($title), 'items' => $grouped[$key]];
+        foreach ([
+            'queues' => ['monitor::plugins.sections.queues', 'fa-solid fa-layer-group', 10],
+            'monitoring' => ['monitor::plugins.sections.monitoring', 'fa-solid fa-chart-line', 20],
+        ] as $key => [$title, $icon, $pos]) {
+            if ($grouped[$key] === []) {
+                continue;
             }
+
+            $groups[] = [
+                'type' => 'group', 'title' => (string) __($title), 'icon' => '<i class="' . $icon . '"></i>',
+                'active' => in_array(true, array_column($grouped[$key], 'active'), true),
+                'badged' => false, 'dot' => null, 'slot' => 'system.' . $key, 'pos' => $pos, 'items' => $grouped[$key],
+            ];
         }
 
-        return $out;
+        return $groups === [] ? [] : [100 => ['title' => null, 'items' => [AdminMenu::systemGroup($groups)]]];
     }
 
     /** Для тестов и admin:flush. */

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Modules\CMS\Admin;
 
 use Modules\Admin\Menu\MenuItem;
+use Modules\Admin\Menu\MenuList;
 use Modules\Admin\Menu\MenuSection;
 use Modules\CMS\Admin\Resources\CategoryResource;
 use Modules\CMS\Admin\Resources\CommentResource;
@@ -22,23 +23,56 @@ use Modules\CMS\Admin\Resources\TagResource;
  */
 final class CmsMenu
 {
-    /** @return list<MenuSection> */
+    /**
+     * Меню как в WordPress: каждая группа это выпадающий список верхнего уровня. Порядок групп задаёт MenuSection::order():
+     * посты 10, страницы 12, классификация 14, комментарии 16, (пользователи приложения 20), внешний вид 25, система 100.
+     * Список «Система» общий со всем меню (слот `system`): здесь только настройки сайта, очереди и мониторинг дают плагины.
+     *
+     * @return list<MenuSection>
+     */
     public static function sections(): array
     {
         return [
-            MenuSection::make('cms::cms.group', [
-                MenuItem::make('cms::cms.post.plural', PostResource::class)->label('cms::cms.post.label')->icon('newspaper'),
-                MenuItem::make('cms::cms.page.plural', PageResource::class)->label('cms::cms.page.label')->icon('file-lines'),
-                MenuItem::make('cms::cms.category.plural', CategoryResource::class)->label('cms::cms.category.label')->icon('folder-tree'),
-                MenuItem::make('cms::cms.tag.plural', TagResource::class)->label('cms::cms.tag.label')->icon('tags'),
-                MenuItem::make('cms::cms.menu.plural', MenuResource::class)->label('cms::cms.menu.label')->icon('bars'),
-                MenuItem::make('cms::cms.comment.plural', CommentResource::class)->label('cms::cms.comment.label')->icon('comments'),
-                MenuItem::make('cms::cms.comment.moderation', ModerationResource::class)->label('cms::cms.comment.label')->icon('shield-halved')->withBadge(),
-            ]),
-            MenuSection::make('cms::cms.settings_group', [
-                MenuItem::make('cms::cms.site.menu', SiteSettingsResource::class)->label('cms::cms.site.menu')->icon('sliders'),
-                MenuItem::make('cms::cms.comment.settings_menu', CommentSettingsResource::class)->label('cms::cms.comment.settings_menu')->icon('gear'),
-            ]),
+            MenuSection::make(null, fn () => [
+                MenuList::make('cms::cms.post.plural', fn () => [
+                    MenuItem::make('cms::cms.post.plural', PostResource::class)->label('cms::cms.post.label')->icon('newspaper'),
+                ])->icon('thumbtack')->badgeNotificate(false),
+            ])->order(10),
+
+            MenuSection::make(null, fn () => [
+                MenuList::make('cms::cms.page.plural', fn () => [
+                    MenuItem::make('cms::cms.page.plural', PageResource::class)->label('cms::cms.page.label')->icon('file-lines'),
+                ])->icon('file')->badgeNotificate(false),
+            ])->order(12),
+
+            MenuSection::make(null, fn () => [
+                MenuList::make('cms::cms.classification', fn () => [
+                    MenuItem::make('cms::cms.category.plural', CategoryResource::class)->label('cms::cms.category.label')->icon('folder-tree'),
+                    MenuItem::make('cms::cms.tag.plural', TagResource::class)->label('cms::cms.tag.label')->icon('tags'),
+                ])->icon('sitemap')->badgeNotificate(false),
+            ])->order(14),
+
+            MenuSection::make(null, fn () => [
+                MenuList::make('cms::cms.comment.plural', fn () => [
+                    MenuItem::make('cms::cms.comment.plural', CommentResource::class)->label('cms::cms.comment.label')->icon('comments')->position(10),
+                    MenuItem::make('cms::cms.comment.moderation', ModerationResource::class)->label('cms::cms.comment.label')->icon('shield-halved')->withBadge()->position(20),
+                    MenuItem::make('cms::cms.comment.settings_item', CommentSettingsResource::class)->label('cms::cms.comment.settings_menu')
+                        ->pluralLabel('cms::cms.comment.settings_menu')->icon('gear')->position(30),
+                ])->icon('comment')->badgeNotificate(),
+            ])->order(16),
+
+            MenuSection::make(null, fn () => [
+                MenuList::make('cms::cms.appearance', fn () => [
+                    MenuItem::make('cms::cms.menu.plural', MenuResource::class)->label('cms::cms.menu.label')->icon('bars'),
+                ])->icon('palette')->badgeNotificate(false),
+            ])->order(25),
+
+            MenuSection::make(null, fn () => [
+                MenuList::make('admin::ui.menu.system', fn () => [
+                    MenuItem::make('cms::cms.system_settings', SiteSettingsResource::class)->label('cms::cms.site.menu')
+                        ->pluralLabel('cms::cms.site.menu')->icon('sliders')->position(30),
+                ])->icon('gear')->slot('system')->badgeNotificate(false),
+            ])->order(100),
         ];
     }
 

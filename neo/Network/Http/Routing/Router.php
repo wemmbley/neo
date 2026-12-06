@@ -9,6 +9,7 @@ use Closure;
 use InvalidArgumentException;
 use JsonSerializable;
 use LogicException;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Information\Structures\Str;
 use Neo\Network\Http\Context\RequestContext;
@@ -421,6 +422,22 @@ class Router
     }
 
     protected function runRoute(Route $route, Request $request): mixed
+    {
+        # Дебагбар: время самого действия (контроллера) отдельной меткой в Timeline.
+        if (DebugBar::$on) {
+            DebugBar::start('action');
+
+            try {
+                return $this->runRouteAction($route, $request);
+            } finally {
+                DebugBar::stop('action');
+            }
+        }
+
+        return $this->runRouteAction($route, $request);
+    }
+
+    private function runRouteAction(Route $route, Request $request): mixed
     {
         $uses = $route->getAction('uses');
 

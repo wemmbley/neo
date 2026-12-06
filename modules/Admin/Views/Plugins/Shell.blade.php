@@ -112,6 +112,61 @@
     .am-log-msg { max-width: 38rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
     .am-log-detail td { background: #fafbfd; white-space: normal !important }
     .am-ctx-title { margin: .6rem 0 .3rem; font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: #8795a8 }
+
+    /* Исключение в журнале (как «Complete Stack Traces» у Sentry): шапка, кадры с кодом, запрос, raw в Darcula. */
+    .lg-d { padding: .25rem 0 .5rem; font-size: .8125rem; color: #1d2733 }
+    .lg-bar { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem }
+    .lg-grow { flex: 1 }
+    .lg-seg { display: inline-flex; border: 1px solid #cfd6e0; border-radius: .5rem; overflow: hidden; background: #fff }
+    .lg-seg button { padding: .3rem .85rem; font-size: .8125rem; color: #52606d }
+    .lg-seg button.is-on { background: #1d2733; color: #fff; font-weight: 600 }
+    .lg-head { padding: .2rem 0 .4rem }
+    .lg-exc { font: 600 1.05rem/1.3 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere }
+    .lg-exc b, .lg-ns + b { font-weight: 800 }
+    .lg-ns { color: #8795a8; font-weight: 500 }
+    .lg-msg { margin-top: .35rem; font-size: .9375rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap }
+    .lg-where { margin-top: .35rem; font: .75rem ui-monospace, Menlo, Consolas, monospace; color: #52606d }
+    .lg-sec { margin: 1.1rem 0 .45rem; font-size: .8125rem; font-weight: 700; color: #1d2733 }
+    .lg-sec small { font-weight: 400; color: #8795a8; margin-left: .4rem }
+    .lg-frames { border: 1px solid #dfe4ec; border-radius: .6rem; overflow: hidden; background: #fff }
+    .lg-fr + .lg-fr, .lg-fr + .lg-fold, .lg-fold + .lg-fr { border-top: 1px solid #eaeef4 }
+    .lg-fr-h { display: flex; align-items: flex-start; gap: .65rem; padding: .55rem .8rem; cursor: pointer }
+    .lg-fr-h:hover { background: #f5f7fb }
+    .lg-no { flex: none; width: 1.6rem; text-align: right; font: 600 .75rem/1.6 ui-monospace, Menlo, Consolas, monospace; color: #8795a8 }
+    .lg-fr-b { flex: 1; min-width: 0; display: grid; gap: .1rem }
+    .lg-fr-p { font: .78rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: #52606d; overflow-wrap: anywhere }
+    .lg-fr-p b { color: #1d2733 }
+    .lg-fr-c { font: .75rem/1.5 ui-monospace, Menlo, Consolas, monospace; color: #52606d; overflow-wrap: anywhere }
+    .lg-fr-c b { color: #1d2733; font-weight: 700 }
+    .lg-args { color: #8795a8 }
+    .lg-chev { flex: none; margin-top: .4rem; font-size: .65rem; color: #8795a8 }
+    .lg-badge { flex: none; align-self: flex-start; margin-top: .15rem; padding: .05rem .5rem; border-radius: 999px; background: #1d2733; color: #fff; font-size: .6875rem; font-weight: 600 }
+    .lg-fr.is-app { background: #f3f0ff }
+    .lg-fr.is-app .lg-no { color: #6d28d9; font-weight: 800 }
+    .lg-fr.is-app .lg-fr-p b, .lg-fr.is-app .lg-fr-c b { color: #000 }
+    .lg-fr.is-app .lg-badge { background: #6d28d9 }
+    .lg-fr.is-framework:not(.is-open) .lg-fr-c, .lg-fr.is-vendor:not(.is-open) .lg-fr-c { color: #6b7684 }
+    .lg-fold { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .5rem .8rem; background: #f7f8fa; color: #52606d; font-size: .78rem; text-align: left }
+    .lg-fold:hover { background: #eef1f6; color: #1d2733 }
+    .lg-code, .lg-raw { --k: #cc7832; --s: #6a8759; --v: #9876aa; --d: #6897bb; --c: #808080; --f: #ffc66d; --a: #bbb529 }
+    .lg-code { background: #2b2b2b; color: #a9b7c6; font: .78rem/1.65 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; padding: .35rem 0 }
+    .lg-code.is-loading, .lg-code.is-error { padding: .9rem 1rem; color: #9a9a9a }
+    .lg-code.is-error { color: #ff9b9b }
+    .lg-ln { display: flex; min-width: max-content }
+    .lg-ln u { flex: none; width: 3.6rem; padding-right: .8rem; text-align: right; text-decoration: none; background: #313335; color: #7a7d80; user-select: none }
+    .lg-ln code { padding: 0 1rem .0 .8rem; white-space: pre; font: inherit }
+    .lg-ln.is-hit { background: rgba(255, 92, 92, .16) }
+    .lg-ln.is-hit u { color: #ff7b7b; font-weight: 700; background: rgba(255, 92, 92, .12) }
+    .lg-raw { margin: 0; padding: .9rem 1rem; border-radius: .6rem; background: #2b2b2b; color: #a9b7c6; font: .78rem/1.65 ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre-wrap; word-break: break-word; max-height: 28rem }
+    .lg-code i, .lg-raw i { font-style: normal }
+    .lg-k { color: var(--k) } .lg-s { color: var(--s) } .lg-v { color: var(--v) } .lg-d { color: var(--d) } .lg-f { color: var(--f) } .lg-a { color: var(--a) }
+    i.lg-c { color: var(--c); font-style: italic }
+    .lg-raw .lg-dim { color: #7a7d80 }
+    .lg-raw .lg-path { color: #d4d4d4 }
+    .lg-kv { display: grid; grid-template-columns: 9rem minmax(0, 1fr); margin: 0; border-top: 1px solid #eaeef4 }
+    .lg-kv dt, .lg-kv dd { margin: 0; padding: .4rem 0; border-bottom: 1px solid #eaeef4 }
+    .lg-kv dt { color: #52606d }
+    .lg-kv dd { font: .78rem/1.5 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere }
     .am-input:focus { outline: 2px solid rgba(45, 127, 249, .25); border-color: #2d7ff9 }
 </style>
 

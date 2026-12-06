@@ -9,6 +9,7 @@ use Closure;
 use DateTimeInterface;
 use JsonSerializable;
 use LogicException;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Information\Persistence\Database\Connection;
 use Neo\Information\Persistence\Database\DatabaseManager;
 use Neo\Information\Persistence\ORM\Casts\Caster;
@@ -276,6 +277,8 @@ abstract class Model implements JsonSerializable, Stringable
         $this->fromQuery = true;
         $this->relationCache = [];
 
+        DebugBar::$on && DebugBar::model($this, 'retrieved');
+
         # Снимок «как в БД» собран прямо в цикле. Если строка покрыла не все поля модели
         # (select с частью колонок) или были NULL без nullable, поведение прежнее: полный syncOriginal().
         if ($complete && $matched === count($meta->fields)) {
@@ -506,6 +509,7 @@ abstract class Model implements JsonSerializable, Stringable
 
         $this->exists = true;
         $this->syncOriginal();
+        DebugBar::$on && DebugBar::model($this, 'created');
         $this->fireModelEvent('created');
 
         return true;
@@ -535,6 +539,7 @@ abstract class Model implements JsonSerializable, Stringable
             ->update($dirty);
 
         $this->syncOriginal();
+        DebugBar::$on && DebugBar::model($this, 'updated');
         $this->fireModelEvent('updated');
         $this->dispatchWatchers($dirty, $old);
 
@@ -611,6 +616,7 @@ abstract class Model implements JsonSerializable, Stringable
         }
 
         $this->writeDeletedAt(date(DateCaster::FORMAT));
+        DebugBar::$on && DebugBar::model($this, 'deleted');
         $this->fireModelEvent('deleted');
 
         return true;
@@ -632,6 +638,7 @@ abstract class Model implements JsonSerializable, Stringable
             ->delete();
 
         $this->exists = false;
+        DebugBar::$on && DebugBar::model($this, 'deleted');
         $this->fireModelEvent('deleted');
 
         return true;

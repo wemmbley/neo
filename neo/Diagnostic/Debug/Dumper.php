@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Neo\Diagnostic\Debug;
 
+use Neo\Diagnostic\DebugBar\DebugBar;
+
 /**
  * VarDump — один файл, один класс: аналог Symfony VarDumper + рекурсивное раскрытие как в Kint.
  *
@@ -104,6 +106,15 @@ final class Dumper
             return null;
         }
         $src = self::source();
+
+        # APP_DEBUGBAR=true и APP_DEBUG=false: страницу дамп не портит, он уходит во вкладку Messages дебагбара.
+        if (DebugBar::$on && DebugBar::captures()) {
+            foreach ($vars as $v) {
+                DebugBar::dump(self::capture($v, $src), $src);
+            }
+            return count($vars) === 1 ? reset($vars) : $vars;
+        }
+
         foreach ($vars as $v) {
             echo (new self())->render($v, $src);
         }
@@ -113,7 +124,28 @@ final class Dumper
     public static function dd(mixed ...$vars)
     {
         self::dump(...$vars);
+
+        # Дамп уже в Messages: прерываем запрос исключением, чтобы дебагбар успел отдать себя в ответе.
+        if (DebugBar::$on && DebugBar::captures()) {
+            DebugBar::halt();
+        }
+
         exit(1);
+    }
+
+    /** HTML дампа без стилей и скриптов (оформление и сворачивание даёт сама панель), всегда HTML, даже для XHR. */
+    private static function capture(mixed $v, ?string $src): string
+    {
+        $dumper = new self();
+        $dumper->html = true;
+        $dumper->color = false;
+
+        $out = '<pre class="sf-dump sfd-dark">';
+        if ($src !== null) {
+            $out .= '<span class="sf-dump-src">' . htmlspecialchars($src, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "</span>\n";
+        }
+
+        return $out . $dumper->val($v, 0) . '</pre>';
     }
 
     private function __construct()
@@ -162,7 +194,8 @@ final class Dumper
             return null;
         }
         foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 10) as $f) {
-            if (isset($f['file']) && $f['file'] !== __FILE__) {
+            # Кадры самого дампера и его хелперов dump()/dd() (Helpers.php рядом) пропускаем: нужен вызывающий код.
+            if (isset($f['file']) && dirname($f['file']) !== __DIR__) {
                 $file = $f['file'];
                 $base = self::$config['base_path'] ?? (function_exists('base_path') ? @base_path() : null);
                 if ($base && str_starts_with($file, rtrim((string) $base, '/\\'))) {

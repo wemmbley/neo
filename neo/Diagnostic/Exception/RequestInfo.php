@@ -77,8 +77,10 @@ final class RequestInfo
             'os' => PHP_OS_FAMILY,
             'app_env' => $env,
             'timezone' => $timezone,
+            'memory_usage' => memory_get_usage(true),
             'memory_peak' => memory_get_peak_usage(true),
             'memory_limit' => (string) ini_get('memory_limit'),
+            'included_files' => count(get_included_files()),
             'elapsed_ms' => (int) round((microtime(true) - $started) * 1000),
             'time' => date('Y-m-d H:i:s'),
         ], static fn (string|int $v): bool => $v !== '');

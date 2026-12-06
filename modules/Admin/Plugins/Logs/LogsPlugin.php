@@ -58,6 +58,7 @@ final class LogsPlugin extends Plugin
         Route::get('/monitoring/logs/summary', [LogsController::class, 'summary'])->name('monitoring.logs.summary');
         Route::get('/monitoring/logs/files', [LogsController::class, 'files'])->name('monitoring.logs.files');
         Route::get('/monitoring/logs/download', [LogsController::class, 'download'])->name('monitoring.logs.download');
+        Route::get('/monitoring/logs/source', [LogsController::class, 'source'])->name('monitoring.logs.source');
     }
 
     public function workspace(): Workspace

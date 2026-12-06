@@ -18,6 +18,7 @@ final class LogsController
             'summary' => $admin->url('monitoring/logs/summary'),
             'files' => $admin->url('monitoring/logs/files'),
             'download' => $admin->url('monitoring/logs/download'),
+            'source' => $admin->url('monitoring/logs/source'),
             'pageSize' => max(10, min(200, (int) $plugin->settings('page_size', 50))),
         ];
 
@@ -71,6 +72,41 @@ final class LogsController
         abort_if($path === null, 404);
 
         return response()->download($path, basename($path));
+    }
+
+    /**
+     * Исходник вокруг строки кадра трассы (раскрытие кадра в журнале, как в Sentry). Только чтение и только то, что
+     * безопасно показать: .php внутри проекта. Пути из лога могут быть чужими (лог перенесён с другой машины): тогда 404.
+     */
+    public function source(Request $request): mixed
+    {
+        Pages::open($request, 'logs');
+
+        $line = max(1, (int) $request->query('line', 1));
+        $path = (string) $request->query('file', '');
+        $real = $path === '' ? false : realpath($path);
+        $root = realpath(base_path());
+
+        if ($real === false || $root === false || !is_file($real) || !is_readable($real)
+            || !str_starts_with(str_replace('\\', '/', $real), rtrim(str_replace('\\', '/', $root), '/') . '/')
+            || strtolower(pathinfo($real, PATHINFO_EXTENSION)) !== 'php') {
+            return response()->json(['message' => 'Файл недоступен на этом сервере.'], 404);
+        }
+
+        $all = @file($real, FILE_IGNORE_NEW_LINES);
+
+        if ($all === false) {
+            return response()->json(['message' => 'Не удалось прочитать файл.'], 404);
+        }
+
+        $start = max(1, $line - 8);
+        $slice = array_slice($all, $start - 1, min(count($all), $line + 8) - $start + 1);
+
+        return response()->json([
+            'start' => $start,
+            'line' => $line,
+            'lines' => array_map(static fn (string $text): string => mb_strlen($text) > 400 ? mb_substr($text, 0, 400) . '…' : $text, $slice),
+        ]);
     }
 
     /** Файл из запроса (?file=) или самый свежий. */

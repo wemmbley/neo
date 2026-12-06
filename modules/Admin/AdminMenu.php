@@ -114,7 +114,8 @@ class AdminMenu
      * Заодно проверяет поля всех ресурсов: ошибка в объявлении (несуществующая связь) падает сразу.
      *
      * Отсек: title (?string), items. Ссылка: type=link, label, icon (html), url, active, badge ([text, class] | null), badged, dot, target.
-     * Список: type=group, title, icon (html), active, badged, dot (классы маячка | null), items.
+     * Список: type=group, title, icon (html), active, badged, dot (классы маячка | null), slot, pos, items.
+     * Пункты и списки внутри списка встают по pos (MenuNode::position()); списки с одним slot сливаются в один.
      *
      * @return list<array{title: ?string, items: list<array<string, mixed>>}>
      */
@@ -128,18 +129,32 @@ class AdminMenu
             (new $class())->leaves(new ResourceRequest($admin->request));
         }
 
-        # Дашборд всегда первый; остальные отсеки встают по order (см. MenuSection::order()), при равенстве — как объявлены.
+        # Дашборд всегда первый: выпадающий список «Дашборд» (Главная, Обновления), как в WordPress.
         $head = [];
         $ordered = [];
         $seq = 0;
 
+        $dash = [];
+
         if ($registry->dashboard() !== null) {
-            $head[] = ['title' => null, 'items' => [[
-                'type' => 'link', 'label' => (string) __('admin::ui.menu.dashboard'), 'url' => $admin->url('dashboard'),
-                'icon' => '<i class="fa-solid fa-gauge"></i>', 'active' => $path === $admin->url('dashboard'),
-                'badge' => null, 'badged' => false, 'dot' => null,
-            ]]];
+            $dash[] = [
+                'type' => 'link', 'label' => (string) __('admin::ui.menu.home'), 'url' => $admin->url('dashboard'),
+                'icon' => '<i class="fa-solid fa-house"></i>', 'active' => $path === $admin->url('dashboard'),
+                'badge' => null, 'badged' => false, 'dot' => null, 'target' => null, 'pos' => 10,
+            ];
         }
+
+        $dash[] = [
+            'type' => 'link', 'label' => (string) __('admin::ui.menu.updates'), 'url' => $admin->url('updates'),
+            'icon' => '<i class="fa-solid fa-arrows-rotate"></i>', 'active' => $path === $admin->url('updates'),
+            'badge' => null, 'badged' => false, 'dot' => null, 'target' => null, 'pos' => 20,
+        ];
+
+        $head[] = ['title' => null, 'items' => [[
+            'type' => 'group', 'title' => (string) __('admin::ui.menu.dashboard'), 'icon' => '<i class="fa-solid fa-gauge"></i>',
+            'active' => in_array(true, array_column($dash, 'active'), true), 'badged' => false, 'dot' => null,
+            'slot' => null, 'pos' => 50, 'items' => $dash,
+        ]]];
 
         foreach (self::allSections() as $section) {
             $items = self::nodes($section->nodes(), $ctx);
@@ -170,16 +185,113 @@ class AdminMenu
 
         if (PluginManager::all() === [] && $admin->canMonitor()) {
             # Плагины выключены: прежний пункт «Система → Мониторинг» с переходом на демон serve:monitor.
-            $ordered[] = [60, $seq++, ['title' => (string) __('admin::ui.menu.system'), 'items' => [[
+            $ordered[] = [100, $seq++, ['title' => null, 'items' => [self::systemGroup([[
                 'type' => 'link', 'label' => (string) __('admin::ui.menu.monitoring'), 'url' => $admin->url('monitoring'),
                 'icon' => '<i class="fa-solid fa-chart-line"></i>', 'active' => false, 'badge' => null, 'badged' => false,
-                'dot' => null, 'target' => '_blank',
-            ]]]];
+                'dot' => null, 'target' => '_blank', 'pos' => 20,
+            ]])]]];
         }
 
         usort($ordered, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
 
-        return [...$head, ...array_column($ordered, 2)];
+        return self::finish([...$head, ...array_column($ordered, 2)]);
+    }
+
+    /**
+     * Группа «Система» для узлов из плагинов и запасных пунктов. Сливается со списком `system` из других модулей.
+     *
+     * @param list<array<string, mixed>> $items
+     * @return array<string, mixed>
+     */
+    public static function systemGroup(array $items): array
+    {
+        return [
+            'type' => 'group', 'title' => (string) __('admin::ui.menu.system'), 'icon' => '<i class="fa-solid fa-gear"></i>',
+            'active' => in_array(true, array_column($items, 'active'), true), 'badged' => false, 'dot' => null,
+            'slot' => 'system', 'pos' => 50, 'items' => $items,
+        ];
+    }
+
+    /**
+     * Сборка итогового дерева: отсеки без заголовка идут одним списком, списки с общим слотом сливаются в один,
+     * а внутри списка пункты встают по position().
+     *
+     * @param list<array{title: ?string, items: list<array<string, mixed>>}> $sections
+     * @return list<array{title: ?string, items: list<array<string, mixed>>}>
+     */
+    private static function finish(array $sections): array
+    {
+        $out = [];
+        $plain = null;
+
+        foreach ($sections as $section) {
+            if ($section['title'] === null) {
+                if ($plain === null) {
+                    $out[] = ['title' => null, 'items' => []];
+                    $plain = array_key_last($out);
+                }
+
+                array_push($out[$plain]['items'], ...$section['items']);
+            } else {
+                $out[] = $section;
+            }
+        }
+
+        foreach ($out as $i => $section) {
+            $out[$i]['items'] = self::merge($section['items'], 0);
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array<string, mixed>> $nodes
+     * @return list<array<string, mixed>>
+     */
+    private static function merge(array $nodes, int $depth): array
+    {
+        $out = [];
+        $slots = [];
+
+        foreach ($nodes as $node) {
+            if (($node['type'] ?? '') === 'group') {
+                $slot = $node['slot'] ?? null;
+
+                if ($slot !== null && isset($slots[$slot])) {
+                    $at = $slots[$slot];
+                    array_push($out[$at]['items'], ...$node['items']);
+                    $out[$at]['active'] = $out[$at]['active'] || $node['active'];
+                    $out[$at]['badged'] = $out[$at]['badged'] || $node['badged'];
+                    $out[$at]['dot'] ??= $node['dot'];
+
+                    continue;
+                }
+
+                $slot !== null && $slots[$slot] = count($out);
+            }
+
+            $out[] = $node;
+        }
+
+        foreach ($out as $i => $node) {
+            if (($node['type'] ?? '') === 'group') {
+                $out[$i]['items'] = self::merge($node['items'], $depth + 1);
+            }
+        }
+
+        # Первый уровень идёт в порядке отсеков; внутри списков порядок задаёт position().
+        if ($depth > 0) {
+            $keyed = [];
+
+            foreach ($out as $i => $node) {
+                $keyed[] = [(int) ($node['pos'] ?? 50), $i, $node];
+            }
+
+            usort($keyed, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+            $out = array_column($keyed, 2);
+        }
+
+        return $out;
     }
 
     /**
@@ -215,6 +327,7 @@ class AdminMenu
             'active' => in_array(true, array_column($items, 'active'), true),
             'badged' => $badged,
             'dot' => $notificate && $badged ? (string) config('admin.menu.dot.class', 'bg-[#2d7ff9]') : null,
+            'slot' => $list->slot, 'pos' => $list->position,
             'items' => $items,
         ];
     }
@@ -231,7 +344,7 @@ class AdminMenu
         if ($node->resource === null) {
             return [
                 'type' => 'link', 'label' => $label, 'url' => (string) $node->url, 'icon' => $node->iconHtml('fa-solid fa-link'),
-                'active' => false, 'badge' => null, 'badged' => false, 'dot' => null, 'target' => $node->target,
+                'active' => false, 'badge' => null, 'badged' => false, 'dot' => null, 'target' => $node->target, 'pos' => $node->position,
             ];
         }
 
@@ -253,7 +366,7 @@ class AdminMenu
         return [
             'type' => 'link', 'label' => $label, 'url' => $node->url ?? $url, 'icon' => $node->iconHtml('fa-solid fa-table-list'),
             'active' => $ctx['path'] === $url || str_starts_with($ctx['path'], $url . '/'),
-            'badge' => $badge, 'badged' => $badge !== null, 'dot' => null, 'target' => $node->target,
+            'badge' => $badge, 'badged' => $badge !== null, 'dot' => null, 'target' => $node->target, 'pos' => $node->position,
         ];
     }
 

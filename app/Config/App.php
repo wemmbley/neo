@@ -37,6 +37,7 @@ return [
         \Neo\Information\Lang\LangServiceProvider::class,
         \Neo\Information\Persistence\Storage\Providers\StorageServiceProvider::class,
         \Neo\Network\Http\HttpServiceProvider::class,
+        \Neo\Diagnostic\DebugBar\DebugBarServiceProvider::class,
         \Neo\Network\Cookie\CookieServiceProvider::class,
         \Neo\Network\UDP\UdpServiceProvider::class,
         \Neo\Network\Http\Client\HttpClientServiceProvider::class,

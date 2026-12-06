@@ -7,6 +7,7 @@ namespace Neo\Information\Cache\Managers;
 use Closure;
 use DateInterval;
 use DateTimeInterface;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Information\Cache\Contracts\CacheStoreContract;
 use Neo\Information\Cache\Contracts\RamStoreContract;
 use Neo\Information\Cache\Exceptions\CacheNotConfiguredException;
@@ -193,73 +194,148 @@ class CacheManager implements CacheStoreContract
 
     // ── Проксирование в стор по умолчанию ──────────────────
 
+    /**
+     * Дебагбар считает обращения через фасад Cache и менеджер. Пока APP_DEBUGBAR выключен, вызов уходит
+     * прямо в стор: ни замера времени, ни лишних объектов.
+     *
+     * @param string|list<string>|null $key
+     */
+    private function traced(string $op, string|array|null $key, \Closure $call, ?\Closure $hit = null): mixed
+    {
+        $start = microtime(true);
+        $result = $call();
+
+        DebugBar::cache($op, $key, $hit === null ? null : $hit($result), (microtime(true) - $start) * 1000, $this->getDefaultStore());
+
+        return $result;
+    }
+
     public function get(string $key, mixed $default = null): mixed
     {
-        return $this->store()->get($key, $default);
+        if (!DebugBar::$on) {
+            return $this->store()->get($key, $default);
+        }
+
+        # Промах отличаем от значения, равного $default, через уникальный маркер.
+        $miss = new \stdClass();
+        $value = $this->traced('get', $key, fn (): mixed => $this->store()->get($key, $miss), static fn (mixed $v): bool => $v !== $miss);
+
+        return $value === $miss ? ($default instanceof Closure ? $default() : $default) : $value;
     }
 
     public function many(array $keys): array
     {
-        return $this->store()->many($keys);
+        return DebugBar::$on
+            ? $this->traced('many', array_map('strval', array_values($keys)), fn (): array => $this->store()->many($keys), static fn (array $v): bool => count(array_filter($v, static fn (mixed $x): bool => $x !== null)) > 0)
+            : $this->store()->many($keys);
     }
 
     public function has(string|array $key): bool
     {
-        return $this->store()->has($key);
+        return DebugBar::$on
+            ? $this->traced('has', $key, fn (): bool => $this->store()->has($key), static fn (bool $v): bool => $v)
+            : $this->store()->has($key);
     }
 
     public function put(string $key, mixed $value, DateTimeInterface|DateInterval|int|null $ttl = null): bool
     {
-        return $this->store()->put($key, $value, $ttl);
+        return DebugBar::$on
+            ? $this->traced('put', $key, fn (): bool => $this->store()->put($key, $value, $ttl))
+            : $this->store()->put($key, $value, $ttl);
     }
 
     public function putMany(array $values, DateTimeInterface|DateInterval|int|null $ttl = null): bool
     {
-        return $this->store()->putMany($values, $ttl);
+        return DebugBar::$on
+            ? $this->traced('putMany', array_map('strval', array_keys($values)), fn (): bool => $this->store()->putMany($values, $ttl))
+            : $this->store()->putMany($values, $ttl);
     }
 
     public function forget(string|array $key): bool
     {
-        return $this->store()->forget($key);
+        return DebugBar::$on
+            ? $this->traced('forget', $key, fn (): bool => $this->store()->forget($key))
+            : $this->store()->forget($key);
     }
 
     public function remember(string $key, DateTimeInterface|DateInterval|int|null $ttl, Closure $callback): mixed
     {
-        return $this->store()->remember($key, $ttl, $callback);
+        if (!DebugBar::$on) {
+            return $this->store()->remember($key, $ttl, $callback);
+        }
+
+        $computed = false;
+
+        return $this->traced('remember', $key, fn (): mixed => $this->store()->remember($key, $ttl, function () use ($callback, &$computed): mixed {
+            $computed = true;
+
+            return $callback();
+        }), static function () use (&$computed): bool {
+            return !$computed;
+        });
     }
 
     public function rememberForever(string $key, Closure $callback): mixed
     {
-        return $this->store()->rememberForever($key, $callback);
+        if (!DebugBar::$on) {
+            return $this->store()->rememberForever($key, $callback);
+        }
+
+        $computed = false;
+
+        return $this->traced('rememberForever', $key, fn (): mixed => $this->store()->rememberForever($key, function () use ($callback, &$computed): mixed {
+            $computed = true;
+
+            return $callback();
+        }), static function () use (&$computed): bool {
+            return !$computed;
+        });
     }
 
     public function forever(string $key, mixed $value): bool
     {
-        return $this->store()->forever($key, $value);
+        return DebugBar::$on
+            ? $this->traced('forever', $key, fn (): bool => $this->store()->forever($key, $value))
+            : $this->store()->forever($key, $value);
     }
 
     public function flush(): bool
     {
-        return $this->store()->flush();
+        return DebugBar::$on
+            ? $this->traced('flush', null, fn (): bool => $this->store()->flush())
+            : $this->store()->flush();
     }
 
     public function add(string $key, mixed $value, DateTimeInterface|DateInterval|int|null $ttl = null): bool
     {
-        return $this->store()->add($key, $value, $ttl);
+        return DebugBar::$on
+            ? $this->traced('add', $key, fn (): bool => $this->store()->add($key, $value, $ttl))
+            : $this->store()->add($key, $value, $ttl);
     }
 
     public function pull(string $key, mixed $default = null): mixed
     {
-        return $this->store()->pull($key, $default);
+        if (!DebugBar::$on) {
+            return $this->store()->pull($key, $default);
+        }
+
+        $miss = new \stdClass();
+        $value = $this->traced('pull', $key, fn (): mixed => $this->store()->pull($key, $miss), static fn (mixed $v): bool => $v !== $miss);
+
+        return $value === $miss ? ($default instanceof Closure ? $default() : $default) : $value;
     }
 
     public function increment(string $key, int|float $value = 1): int|float|false
     {
-        return $this->store()->increment($key, $value);
+        return DebugBar::$on
+            ? $this->traced('increment', $key, fn (): int|float|false => $this->store()->increment($key, $value))
+            : $this->store()->increment($key, $value);
     }
 
     public function decrement(string $key, int|float $value = 1): int|float|false
     {
-        return $this->store()->decrement($key, $value);
+        return DebugBar::$on
+            ? $this->traced('decrement', $key, fn (): int|float|false => $this->store()->decrement($key, $value))
+            : $this->store()->decrement($key, $value);
     }
 }

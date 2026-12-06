@@ -18,6 +18,16 @@ abstract class MenuNode
 
     public ?string $iconPath = null;
 
+    /** Место среди соседей внутри одного списка: меньше — выше; при равенстве порядок объявления. */
+    public int $position = 50;
+
+    public function position(int $position): static
+    {
+        $this->position = $position;
+
+        return $this;
+    }
+
     public function icon(string|Svg $icon, ?string $path = null): static
     {
         $this->icon = $icon;

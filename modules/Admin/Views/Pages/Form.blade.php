@@ -8,13 +8,14 @@
 
 @section('content')
     <style>
-        /* Боковая колонка формы: поля ниже и теснее, чем в теле формы. */
-        aside .wsel-control { min-height: 28px !important; padding-top: 1px !important; padding-bottom: 1px !important }
-        aside .wsel-input { font-size: 12px !important; padding-top: 0 !important; padding-bottom: 0 !important }
-        aside .dp-input { min-height: 30px !important; height: 30px !important; font-size: 12px !important }
-        aside input[type=text]:not(.wsel-input):not(.dp-input), aside textarea { padding-top: .25rem !important; padding-bottom: .25rem !important; font-size: 12px !important }
-        aside label.mb-1 { font-size: 12px !important; margin-bottom: .125rem !important }
-        aside .mb-5 { margin-bottom: .6rem !important }
+        /* Боковая колонка формы: чуть теснее тела формы, но поля остаются удобными для клика (около 36px). */
+        aside .wsel-control { min-height: 36px !important; padding-top: 3px !important; padding-bottom: 3px !important }
+        aside .wsel-input { font-size: 13px !important; padding-top: 2px !important; padding-bottom: 2px !important }
+        aside .dp-input { min-height: 36px !important; height: 36px !important; font-size: 13px !important }
+        aside input[type=text]:not(.wsel-input):not(.dp-input), aside input[type=search], aside input[type=number], aside input[type=email], aside input[type=url], aside input[type=password] { min-height: 36px !important; padding-top: .4rem !important; padding-bottom: .4rem !important; font-size: 13px !important }
+        aside textarea { padding-top: .45rem !important; padding-bottom: .45rem !important; font-size: 13px !important }
+        aside label.mb-1 { font-size: 12px !important; margin-bottom: .2rem !important }
+        aside .mb-5 { margin-bottom: .75rem !important }
     </style>
 
     <div class="mb-5 flex items-center gap-2 text-sm text-[#52606d]">

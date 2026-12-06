@@ -21,8 +21,8 @@ class AdminMenu extends BaseMenu
     public function sections(): array
     {
         return [
-            # Идёт сразу после «Контента» (order 10 у CMS). Порядок отсеков: MenuSection::order().
-            MenuSection::make('admin.groups.users', fn () => [
+            # После «Комментариев» (order 16 у CMS), перед «Внешним видом». Порядок отсеков: MenuSection::order().
+            MenuSection::make(null, fn () => [
                 MenuList::make('admin.groups.users', fn () => [
                     MenuItem::make('admin.users.plural', UserResource::class)->label('admin.users.label')->icon('user')->withBadge(),
                     MenuItem::make('admin.roles.plural', RoleResource::class)->label('admin.roles.label')->icon('shield-halved')->withBadge(),

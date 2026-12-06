@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Presentation\View;
 
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Information\Cache\Cache;
 use Neo\Information\Cache\Contracts\CacheStoreContract;
 use Neo\Information\Cache\Contracts\PrefixFlushableContract;
@@ -87,6 +88,9 @@ class Renderer
 
     private int $depth = 0;
 
+    /** @var list<int|null> открытые узлы дерева дебагбара (директивы); пусто, пока APP_DEBUGBAR выключен */
+    private array $nodeOpen = [];
+
     public function __construct(
         private ConfigTransfer $config,
         private Compiler $compiler,
@@ -109,6 +113,8 @@ class Renderer
         array $props = [],
         array $slots = []
     ): string {
+        DebugBar::$on && DebugBar::viewKind('component');
+
         return $this->render($view, [
             'props' => (object) $props,
             'slots' => (object) $slots,
@@ -218,6 +224,8 @@ class Renderer
         // Служебные переменные скомпилированного шаблона (__path, __items1 ...) наружу не отдаём.
         $scope = array_filter($scope, static fn($key) => !str_starts_with((string) $key, '__'), ARRAY_FILTER_USE_KEY);
 
+        DebugBar::$on && DebugBar::viewKind('include');
+
         return $this->render($view, $data + $scope);
     }
 
@@ -249,11 +257,13 @@ class Renderer
     public function pushStart(string $name): void
     {
         $this->pushOpen[] = $name;
+        $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('push', $name) : null;
         ob_start();
     }
 
     public function pushEnd(): void
     {
+        DebugBar::$on && DebugBar::viewLeave(array_pop($this->nodeOpen));
         $name = array_pop($this->pushOpen);
         $this->stacks[$name][] = (string) ob_get_clean();
     }
@@ -274,11 +284,13 @@ class Renderer
     public function sectionStart(string $name): void
     {
         $this->sectionOpen[] = $name;
+        $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('section', $name) : null;
         ob_start();
     }
 
     public function sectionEnd(): void
     {
+        DebugBar::$on && DebugBar::viewLeave(array_pop($this->nodeOpen));
         $name = array_pop($this->sectionOpen);
         $content = (string) ob_get_clean();
         $this->sections[$name] ??= $content;
@@ -296,11 +308,13 @@ class Renderer
         // Слоты, собранные ранее, прячем: @include внутри этого слота не должен их забрать.
         $this->slotOpen[] = [$name, $this->pendingSlots];
         $this->pendingSlots = [];
+        $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('slot', $name) : null;
         ob_start();
     }
 
     public function slotEnd(): void
     {
+        DebugBar::$on && DebugBar::viewLeave(array_pop($this->nodeOpen));
         [$name, $saved] = array_pop($this->slotOpen);
         $saved[$name] = (string) ob_get_clean();
         $this->pendingSlots = $saved;
@@ -326,11 +340,13 @@ class Renderer
     public function fragmentStart(string $name): void
     {
         $this->fragmentOpen[] = $name;
+        $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('fragment', $name) : null;
         ob_start();
     }
 
     public function fragmentEnd(): void
     {
+        DebugBar::$on && DebugBar::viewLeave(array_pop($this->nodeOpen));
         $name = array_pop($this->fragmentOpen);
         $html = (string) ob_get_clean();
         $this->fragments[$name] = $html;
@@ -347,8 +363,11 @@ class Renderer
     {
         $cache = $this->config->cache;
 
+        $label = $key;
+
         if (!$cache->enabled || $cache->strategy !== 'directive') {
             $this->cacheOpen[] = null;
+            $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('cache', $label) : null;
 
             return false;
         }
@@ -357,12 +376,14 @@ class Renderer
 
         if (Cache::has($key)) {
             $this->cacheOpen[] = null;
+            DebugBar::$on && DebugBar::directiveLeaf('cache', $label, 'hit');
             echo Cache::get($key);
 
             return true;
         }
 
         $this->cacheOpen[] = [$key, $ttl];
+        $this->nodeOpen[] = DebugBar::$on ? DebugBar::directiveEnter('cache', $label) : null;
         ob_start();
 
         return false;
@@ -370,6 +391,7 @@ class Renderer
 
     public function cacheEnd(): void
     {
+        DebugBar::$on && DebugBar::viewLeave(array_pop($this->nodeOpen));
         $frame = array_pop($this->cacheOpen);
         if ($frame === null) {
             return;
@@ -389,7 +411,7 @@ class Renderer
     {
         $this->loops = $this->pushOpen = $this->slotOpen = $this->fragmentOpen = $this->cacheOpen = [];
         $this->stacks = $this->onceKeys = $this->pendingSlots = $this->fragments = [];
-        $this->sections = $this->sectionOpen = $this->extendFrames = [];
+        $this->sections = $this->sectionOpen = $this->extendFrames = $this->nodeOpen = [];
 
         $cache = $this->config->cache;
         $cacheKey = null;
@@ -416,10 +438,27 @@ class Renderer
         return $html;
     }
 
-    private function evaluate(string $view, array $data): string
+    private function evaluate(string $view, array $data, ?string $kind = null): string
     {
         $source = $this->locate($view);
-        [$compiled, $temporary] = $this->compileFile($source);
+
+        # Дерево View для дебагбара: узел на каждый выполняемый шаблон, с временем и временем компиляции.
+        $node = null;
+
+        if (DebugBar::$on) {
+            $node = DebugBar::viewEnter($view, $source, $data, $kind);
+            $compileStart = microtime(true);
+        }
+
+        try {
+            [$compiled, $temporary] = $this->compileFile($source);
+        } catch (Throwable $e) {
+            DebugBar::$on && DebugBar::viewLeave($node);
+
+            throw $e;
+        }
+
+        $node !== null && DebugBar::viewCompiled($node, (microtime(true) - $compileStart) * 1000);
 
         $level = ob_get_level();
         ob_start();
@@ -434,7 +473,7 @@ class Renderer
             $parent = array_pop($this->extendFrames);
 
             # Дочерний шаблон: его собственный вывод отбрасываем, рендерим родителя.
-            return $parent === null ? $output : $this->evaluate($parent[0], $parent[1] + $data);
+            return $parent === null ? $output : $this->evaluate($parent[0], $parent[1] + $data, 'extends');
         } catch (Throwable $e) {
             while (ob_get_level() > $level) {
                 ob_end_clean();
@@ -451,6 +490,7 @@ class Renderer
 
             throw new ViewException($message, 0, $e);
         } finally {
+            $node !== null && DebugBar::viewLeave($node);
             array_pop($this->sources);
             $this->depth--;
             if ($temporary) {

@@ -30,6 +30,7 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
 
             Route::post('/notifications/read', [AdminController::class, 'notificationsRead'])->name('notifications.read');
             Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
+            Route::get('/updates', [AdminController::class, 'updates'])->name('updates');
 
             # Плагины раздела «Мониторинг»: /monitoring/<плагин>. Строго до «/{resource}».
             PluginManager::routes();

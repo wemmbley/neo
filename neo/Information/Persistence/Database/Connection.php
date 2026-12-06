@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neo\Information\Persistence\Database;
 
 use Closure;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Information\Persistence\Database\Exceptions\QueryException;
 use Neo\Information\Persistence\Database\Query\Builder;
 use Neo\Information\Persistence\Database\Query\Grammar;
@@ -176,10 +177,21 @@ class Connection
                 $this->broken = true;
             }
 
-            throw new QueryException($sql, $bindings, $e);
+            $failure = new QueryException($sql, $bindings, $e);
+
+            if (DebugBar::$on) {
+                DebugBar::query($sql, $bindings, (microtime(true) - $start) * 1000, $this->name, $this->driver(), $failure);
+            }
+
+            throw $failure;
         }
 
         $ms = (microtime(true) - $start) * 1000;
+
+        if (DebugBar::$on) {
+            DebugBar::query($sql, $bindings, $ms, $this->name, $this->driver());
+        }
+
         foreach ($this->listeners as $l) {
             $l($sql, $bindings, $ms);
         }
@@ -240,6 +252,8 @@ class Connection
             $this->pdo->exec('SAVEPOINT neo_trans_' . $this->transactions);
         }
 
+        DebugBar::$on && DebugBar::transaction($this->transactions === 0 ? 'BEGIN' : 'SAVEPOINT', $this->name);
+
         $this->transactions++;
     }
 
@@ -256,6 +270,8 @@ class Connection
         } else {
             $this->pdo->exec('RELEASE SAVEPOINT neo_trans_' . $this->transactions);
         }
+
+        DebugBar::$on && DebugBar::transaction($this->transactions === 0 ? 'COMMIT' : 'RELEASE', $this->name);
     }
 
     public function rollBack(): void
@@ -271,6 +287,8 @@ class Connection
         } else {
             $this->pdo->exec('ROLLBACK TO SAVEPOINT neo_trans_' . $this->transactions);
         }
+
+        DebugBar::$on && DebugBar::transaction($this->transactions === 0 ? 'ROLLBACK' : 'ROLLBACK TO', $this->name);
     }
 
     public function transactionLevel(): int

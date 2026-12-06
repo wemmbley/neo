@@ -4,7 +4,8 @@
  * Никаких зависимостей. Отчёт делает PHP: Neo\Diagnostic\Profiler\ProfileAnalyzer
  *   {mode, meta:{wt,cpu,mu,pmu,functions,calls}, flat:[{n,ct,wt,ewt,cpu,ecpu,mu,emu,pct}], tree:{n,v,s,c,m,ch}}
  *
- *   NeoProfile.mount(element, report, { onHot })  ->  { update(report) }
+ *   NeoProfile.mount(element, report, { onHot, context, filename })  ->  { update(report) }
+ *   context (объект или функция) попадает в шапку выгрузки для ИИ, filename — основа имени файла.
  *
  * Цвета берутся из переменных --npv-* контейнера (см. CSS ниже), поэтому тема хозяина подхватывается сама.
  */
@@ -570,6 +571,15 @@
         const views = el('div')
         const search = el('input', { class: 'npv-in', type: 'search', placeholder: 'Найти функцию', style: 'width:180px' })
         const tools = el('div', { class: 'npv-tools' }, search)
+        /* Экспорт для ИИ и копирование в буфер: neo-profile-export.js подключается хозяином (админка, страница исключения). */
+        if (global.NeoProfileExport) {
+            const o = opts || {}
+            tools.appendChild(global.NeoProfileExport.buttons(
+                () => global.NeoProfileExport.profileText(report, typeof o.context === 'function' ? o.context() : o.context),
+                () => o.filename || 'neo-profile',
+                { cls: 'npv-btn' },
+            ))
+        }
         const bar = el('div', { class: 'npv-bar', role: 'tablist' })
         const ui = { search, tools }
         const names = [['flame', 'Flame-график'], ['graph', 'Граф вызовов'], ['table', 'Таблица']]

@@ -6,6 +6,7 @@ namespace Neo\Security\Authorization\Gate;
 
 use Closure;
 use InvalidArgumentException;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Security\Authentication\Contracts\Authenticatable;
 use Neo\Security\Authorization\Attributes\UsePolicy;
@@ -212,6 +213,8 @@ final class GateManager
         $arguments = is_array($arguments) ? array_values($arguments) : [$arguments];
         $user = ($this->userResolver)();
 
+        $trace = DebugBar::$on ? DebugBar::gateBegin($ability, $arguments, $user) : null;
+
         $result = null;
 
         foreach ($this->before as $callback) {
@@ -222,6 +225,7 @@ final class GateManager
             $result = $callback($user, $ability, $arguments);
 
             if ($result !== null) {
+                $trace !== null && DebugBar::gateVia('before');
                 break;
             }
         }
@@ -238,7 +242,13 @@ final class GateManager
             $result ??= $afterResult;
         }
 
-        return $this->toResponse($result);
+        $response = $this->toResponse($result);
+
+        if ($trace !== null) {
+            DebugBar::gateEnd($trace, $response->allowed(), $response->message());
+        }
+
+        return $response;
     }
 
     // ------------------------------------------------------------- внутреннее
@@ -251,11 +261,14 @@ final class GateManager
             $method = $this->policyMethod($policy, $ability);
 
             if ($method !== null) {
+                DebugBar::$on && DebugBar::gateVia('policy ' . $policy::class . '::' . $method);
+
                 return $this->callPolicy($policy, $method, $user, $ability, $arguments);
             }
         }
 
         if (isset($this->abilities[$ability])) {
+            DebugBar::$on && DebugBar::gateVia('ability ' . $ability);
             $callable = $this->toCallable($this->abilities[$ability]);
 
             if ($user !== null || $this->allowsGuests($callable)) {

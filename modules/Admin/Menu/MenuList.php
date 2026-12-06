@@ -18,6 +18,9 @@ final class MenuList extends MenuNode
 
     public ?bool $notificate = null;
 
+    /** Ключ слота: списки с одним ключом из разных отсеков и модулей сливаются в один выпадающий список. */
+    public ?string $slot = null;
+
     /** @param callable|array<int, MenuNode> $children */
     private function __construct(callable|array $children)
     {
@@ -37,6 +40,17 @@ final class MenuList extends MenuNode
     public function badgeNotificate(bool $on = true): self
     {
         $this->notificate = $on;
+
+        return $this;
+    }
+
+    /**
+     * Общий выпадающий список. Если несколько модулей объявили список с одним ключом (например `system`), в меню он
+     * один: пункты складываются, порядок внутри задаёт position() каждого пункта. Подпись и иконку берёт первый.
+     */
+    public function slot(string $key): self
+    {
+        $this->slot = $key;
 
         return $this;
     }

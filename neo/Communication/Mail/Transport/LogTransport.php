@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neo\Communication\Mail\Transport;
 
 use Neo\Communication\Mail\Message;
+use Neo\Diagnostic\DebugBar\DebugBar;
 
 /**
  * Пишет письмо целиком в файл вместо отправки: для разработки (`MAIL_MAILER=log`).
@@ -16,6 +17,9 @@ final class LogTransport implements Transport
 
     public function send(Message $message, string $mime): void
     {
+        # MAIL_MAILER=log: письмо в файл, а дебагбар показывает его во вкладке Mail.
+        DebugBar::$on && DebugBar::mail($message, $mime, 'log', $this->path);
+
         $dir = dirname($this->path);
 
         if (!is_dir($dir)) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Neo\Network\Http;
 
 use Closure;
+use Neo\Diagnostic\DebugBar\DebugBar;
 use Neo\Diagnostic\Profiler\Profiler;
 use Neo\Foundation\Kernel\ServiceContainer;
 use Neo\Network\Http\Contracts\ExceptionHandlerContract;
@@ -67,6 +68,9 @@ class HttpKernel
             # Профиль xhprof (если собирался) сохраняется, пока ещё известен роут запроса.
             Profiler::finishRequest($request, $response);
 
+            # Дебагбар: данные запроса больше не нужны (панель уже встроена в ответ или сохранена).
+            DebugBar::$on && DebugBar::end();
+
             $this->context->leave();
 
             if ($token !== null) {
@@ -89,6 +93,9 @@ class HttpKernel
      */
     public function handle(Request $request): Response
     {
+        # APP_DEBUGBAR=false: одна проверка статического свойства, дальше ничего не отслеживается.
+        DebugBar::$on && DebugBar::begin($request);
+
         try {
             $response = $this->sendRequestThroughRouter($request);
         } catch (Throwable $e) {
@@ -98,7 +105,10 @@ class HttpKernel
 
         $this->flushQueuedCookies($response);
 
-        return $response->prepare($request);
+        $response = $response->prepare($request);
+
+        # Панель встраивается в готовый HTML (или отдаёт id данных в заголовке для XHR/JSON/редиректов).
+        return DebugBar::$on ? DebugBar::decorate($request, $response) : $response;
     }
 
     protected function sendRequestThroughRouter(Request $request): Response

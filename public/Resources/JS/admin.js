@@ -203,6 +203,7 @@
 
 				post(S.actionUrl + '/' + encodeURIComponent(name) + (S.trashed ? '?trashed=1' : ''), { ids: state.selected })
 					.then((res) => {
+						if (res && res.download) { location.href = res.download; }
 						if (res && res.reload === false) { state.message = res.message || ''; return; }
 						location.reload();
 					})

@@ -2,6 +2,9 @@
 
 # Переводы CMS: __('cms::cms.post.title').
 return [
+    'classification' => 'Classification',
+    'appearance' => 'Appearance',
+    'system_settings' => 'Settings',
     'group' => 'Content',
     'status' => [
         'draft' => 'Draft',
@@ -22,6 +25,7 @@ return [
         'published_at' => 'Publish date',
         'published_at_help' => 'A future date schedules the post: it will appear on the site by itself.',
         'categories' => 'Categories',
+        'tags_help' => 'Separate tags with a comma or press Enter.',
         'tags' => 'Tags',
         'prototype_notice' => 'By changing this post’s prototype you automatically change the prototype of all posts at once.',
         'taxonomy' => 'Categories and tags',
@@ -196,6 +200,7 @@ return [
             'spam' => 'Mark as spam',
             'trash' => 'Move to trash',
         ],
+        'settings_item' => 'Settings',
         'settings_menu' => 'Comment settings',
         'settings_moderation' => 'Moderation',
         'moderate_all' => 'Moderate all comments',

@@ -9,7 +9,14 @@
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold">{{ $title }}</h1>
         <div class="flex items-center gap-2 text-sm">
-            <a href="{{ $admin->url($slug . '/export') }}" class="rounded-md border border-[#d5dbe5] bg-white px-3 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]"><i class="fa-solid fa-file-export mr-1"></i>{{ __('admin::ui.common.csv') }}</a>
+            <a href="{{ $admin->url($slug . '/export') }}{{ $trashed ? '?trashed=1' : '' }}" class="rounded-md border border-[#d5dbe5] bg-white px-3 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]" title="{{ __('admin::ui.import.export_hint') }}"><i class="fa-solid fa-file-export mr-1"></i>{{ __('admin::ui.import.export') }}</a>
+            @if($canCreate && !$trashed)
+                <form method="post" action="{{ $admin->url($slug . '/import') }}" enctype="multipart/form-data" class="m-0">
+                    @csrf
+                    <input type="file" name="csv" accept=".csv,text/csv" hidden onchange="this.form.submit()">
+                    <button type="button" onclick="this.previousElementSibling.click()" class="rounded-md border border-[#d5dbe5] bg-white px-3 py-1.5 text-[#52606d] transition hover:bg-[#f5f7fa]" title="{{ __('admin::ui.import.import_hint') }}"><i class="fa-solid fa-file-import mr-1"></i>{{ __('admin::ui.import.import') }}</button>
+                </form>
+            @endif
             @if($canCreate && !$trashed)
                 <a href="{{ $admin->url($slug . '/create') }}" class="rounded-md bg-[#2d7ff9] px-4 py-1.5 font-medium text-white transition hover:bg-[#1f6ee6]"><i class="fa-solid fa-plus mr-1"></i>{{ __('admin::ui.common.create') }}</a>
             @endif

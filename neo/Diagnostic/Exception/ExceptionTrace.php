@@ -40,6 +40,7 @@ final class ExceptionTrace
                 $current->getLine(),
                 $base,
                 true,
+                [],
             );
 
             foreach ($current->getTrace() as $n => $trace) {
@@ -58,6 +59,7 @@ final class ExceptionTrace
                     isset($trace['line']) ? (int) $trace['line'] : 0,
                     $base,
                     false,
+                    self::args($trace['args'] ?? []),
                 );
             }
 
@@ -150,7 +152,7 @@ final class ExceptionTrace
     }
 
     /** @return array<string, mixed> */
-    private static function frame(int $id, int $number, string $call, string $class, string $function, string $file, int $line, string $base, bool $origin): array
+    private static function frame(int $id, int $number, string $call, string $class, string $function, string $file, int $line, string $base, bool $origin, array $args = []): array
     {
         $source = self::source($file, $line);
 
@@ -168,7 +170,40 @@ final class ExceptionTrace
             'code' => $source['code'],
             'start' => $source['start'],
             'has_source' => $source['code'] !== '',
+            'args' => $args,
         ];
+    }
+
+    /**
+     * Аргументы вызова только по типу и размеру: значения не показываются никогда (в них бывают пароли и токены).
+     * Аргументов нет, если в php.ini стоит zend.exception_ignore_args=On (так по умолчанию в php.ini-production).
+     *
+     * @param mixed $args
+     * @return list<string>
+     */
+    private static function args(mixed $args): array
+    {
+        if (!is_array($args)) {
+            return [];
+        }
+
+        $out = [];
+
+        foreach (array_slice($args, 0, 12) as $value) {
+            $out[] = match (true) {
+                $value === null => 'null',
+                is_bool($value) => $value ? 'true' : 'false',
+                is_int($value), is_float($value) => get_debug_type($value) . '(' . $value . ')',
+                is_string($value) => 'string(' . strlen($value) . ')',
+                is_array($value) => 'array(' . count($value) . ')',
+                is_object($value) => $value::class,
+                default => get_debug_type($value),
+            };
+        }
+
+        count($args) > 12 && $out[] = '… +' . (count($args) - 12);
+
+        return $out;
     }
 
     /** @return array{code: string, start: int} */

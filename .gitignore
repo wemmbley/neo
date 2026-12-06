@@ -16,3 +16,4 @@ app/Storage/Broker/*
 app/Storage/Framework/schedule/*
 app/Storage/Ddos/*
 app/Storage/Profiler/*
+app/Storage/Debugbar/*

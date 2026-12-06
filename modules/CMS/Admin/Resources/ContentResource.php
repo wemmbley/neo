@@ -110,6 +110,7 @@ abstract class ContentResource extends Resource
                     $this->termBuffer[Taxonomy::CATEGORY] = array_values(array_map('intval', (array) $value));
                 }),
             Select::make('cms::cms.post.tags', 'tags')->tags(array_combine($names, $names) ?: [], false)
+                ->help('cms::cms.post.tags_help')
                 ->rules('nullable')->hideFromIndex()
                 ->loadUsing(static fn (Model $entity): array => $taxonomies->namesFor($entity, Taxonomy::TAG))
                 ->saveUsing(function (Model $entity, mixed $value): void {

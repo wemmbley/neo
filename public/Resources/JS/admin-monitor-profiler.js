@@ -95,7 +95,10 @@
 
             el.innerHTML = '<div class="am-toolbar" style="margin-bottom:.75rem"><b>' + esc(route ? route.key : '') + '</b>' +
                 (run ? '<span class="ws-status">' + esc(when(run.at)) + ' · ' + esc(run.url) + (run.status ? ' · ' + run.status : '') + '</span>' : '') + '</div><div data-pf-view></div>'
-            global.NeoProfile.mount(el.querySelector('[data-pf-view]'), st.report)
+            global.NeoProfile.mount(el.querySelector('[data-pf-view]'), st.report, {
+                filename: 'neo-profile-' + String(route ? route.key : 'route').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''),
+                context: () => ({ Route: route ? route.key : null, 'Run time': run ? when(run.at) : null, URL: run ? run.url : null, 'HTTP status': run ? run.status : null, Source: 'admin profiler (stored run)' }),
+            })
         }
 
         function drawHistory() {

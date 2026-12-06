@@ -9,9 +9,12 @@ use Neo\Information\Persistence\ORM\Model;
 use Neo\Information\Validator\Validator;
 use Modules\Admin\Plugins\PluginManager;
 use Neo\Network\Http\Request;
+use Neo\Network\Http\Response;
+use Neo\Information\Persistence\Storage\Domain\UploadedFile;
 use Neo\Network\ResourceAPI\Exceptions\ResourceAPIException;
 use Modules\Admin\Action;
 use Modules\Admin\Admin;
+use Modules\Admin\Csv\CsvPorter;
 use Modules\Admin\Fields\Field;
 use Modules\Admin\Fields\File;
 use Modules\Admin\Fields\Aside;
@@ -183,6 +186,40 @@ final class AdminController
         $token = (string) config('monitor.token', '');
 
         return redirect('http://' . $host . ':' . (int) config('monitor.http_port', 9501) . '/' . ($token !== '' ? '?token=' . rawurlencode($token) : ''));
+    }
+
+    /**
+     * «Дашборд → Обновления»: версии того, на чём работает сайт (PHP, расширения, модули). Источника обновлений
+     * (репозитория, куда можно сходить за новой версией) у проекта нет, поэтому страница честно показывает установленное,
+     * а новые версии нужно смотреть в репозитории проекта.
+     */
+    public function updates(Request $request): mixed
+    {
+        $admin = $this->admin($request);
+
+        $extensions = [];
+
+        foreach (['swoole', 'openswoole', 'xhprof', 'tideways_xhprof', 'pdo_sqlite', 'pdo_mysql', 'pdo_pgsql', 'redis', 'opcache', 'mbstring', 'intl', 'gd', 'imagick'] as $name) {
+            extension_loaded($name) && $extensions[$name] = (string) (phpversion($name) ?: '');
+        }
+
+        $modules = [];
+
+        foreach (glob(base_path('modules') . '/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $modules[basename($dir)] = is_file($dir . '/README.MD') ? date('Y-m-d', (int) filemtime($dir . '/README.MD')) : '';
+        }
+
+        ksort($modules);
+
+        return $this->page($admin, 'admin::Pages.Updates', [
+            'title' => __('admin::ui.updates.title'),
+            'php' => PHP_VERSION,
+            'sapi' => PHP_SAPI,
+            'os' => PHP_OS_FAMILY,
+            'extensions' => $extensions,
+            'modules' => $modules,
+            'env' => (string) config('app.env', ''),
+        ]);
     }
 
     public function widgets(Request $request): mixed
@@ -520,9 +557,14 @@ final class AdminController
 
         $found !== null || abort(404);
 
-        # Заглушка экспорта выбранных записей в CSV: страница не перезагружается, пользователь видит сообщение.
+        # Экспорт выбранных записей: страница не перезагружается, браузер получает адрес скачивания.
         if ($action === 'export') {
-            return response()->json(['message' => __('admin::ui.actions.export_stub'), 'count' => 0, 'reload' => false]);
+            $ids = array_slice(array_values(array_unique(array_map('strval', (array) ($request->json('ids') ?? $request->input('ids', []))))), 0, 1000);
+
+            return response()->json([
+                'message' => __('admin::ui.actions.export_started', ['count' => count($ids)]), 'count' => count($ids), 'reload' => false,
+                'download' => $admin->url($resource . '/export') . '?ids=' . rawurlencode(implode(',', $ids)) . ($trashed ? '&trashed=1' : ''),
+            ]);
         }
 
         $ids = array_slice(array_values(array_unique(array_map('strval', (array) ($request->json('ids') ?? $request->input('ids', []))))), 0, 200);
@@ -572,18 +614,183 @@ final class AdminController
         abort(404);
     }
 
+    /** Экспорт в CSV: вся таблица (вкладка «Корзина» отдельно) или выбранные записи (?ids=1,2,3). */
     public function export(Request $request, string $resource): mixed
     {
-        [$admin] = $this->open($request, $resource, 'viewAny');
+        [$admin, $class, $res] = $this->open($request, $resource, 'viewAny');
 
-        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => __('admin::ui.actions.page_export_stub')]);
+        $trashed = $this->trashedMode($request, $class);
+        $fields = CsvPorter::fields($res->leaves(new ResourceRequest($request, null, 'create')));
+        $key = (new ($class::modelClass())())->getKeyName();
+        $limit = max(1, (int) config('admin.csv.max_rows', 50000));
+
+        $query = $class::query($trashed);
+        $ids = array_values(array_filter(array_map('trim', explode(',', (string) $request->query('ids', ''))), static fn (string $v): bool => $v !== ''));
+        $ids !== [] && $query->whereIn($key, array_slice($ids, 0, 1000));
+
+        $records = [];
+
+        foreach ($query->limit($limit)->get() as $record) {
+            $admin->can('view', $class, $record) && $records[] = $record;
+        }
+
+        $csv = CsvPorter::export($key, $fields, $records, static fn (Model $r): array => $res->values($r));
+
+        return new Response($csv, 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="' . preg_replace('/[^a-z0-9_-]+/i', '-', $resource) . '-' . date('Ymd-His') . '.csv"',
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
+    /**
+     * Импорт из CSV (multipart, поле `csv`). Колонки сопоставляются с полями по имени (или подписи); если первая колонка
+     * (ключ записи) есть и такая запись существует, она обновляется, иначе создаётся. Каждая строка проходит те же правила
+     * проверки, что и форма. Колонок нет в файле: при обновлении поле не трогается.
+     */
     public function import(Request $request, string $resource): mixed
     {
-        [$admin] = $this->open($request, $resource, 'create');
+        [$admin, $class, $res] = $this->open($request, $resource, 'create');
+        $back = redirect($admin->url($resource));
 
-        return redirect($admin->url($resource))->with('admin_flash', ['type' => 'info', 'text' => __('admin::ui.actions.import_stub')]);
+        $file = $request->file('csv');
+
+        if (!$file instanceof UploadedFile || !$file->isValid()) {
+            return $back->with('admin_flash', ['type' => 'error', 'text' => __('admin::ui.import.no_file')]);
+        }
+
+        if (($file->getSize() ?: 0) > (int) config('admin.csv.max_bytes', 5 * 1024 * 1024)) {
+            return $back->with('admin_flash', ['type' => 'error', 'text' => __('admin::ui.import.too_big')]);
+        }
+
+        $parsed = CsvPorter::parse((string) file_get_contents($file->path()), (int) config('admin.csv.max_import_rows', 5000));
+        $key = (new ($class::modelClass())())->getKeyName();
+        $fields = CsvPorter::fields($res->leaves(new ResourceRequest($request, null, 'create')));
+        $fields = array_values(array_filter($fields, static fn (Field $f): bool => $f->onForm && !$f->readonly));
+
+        $map = [];
+
+        foreach ($parsed['header'] as $column) {
+            foreach ($fields as $field) {
+                if (mb_strtolower($column) === mb_strtolower($field->name) || mb_strtolower($column) === mb_strtolower((string) $field->label)) {
+                    $map[$column] = $field;
+                }
+            }
+        }
+
+        if ($map === [] || $parsed['rows'] === []) {
+            return $back->with('admin_flash', ['type' => 'error', 'text' => __('admin::ui.import.empty')]);
+        }
+
+        $created = $updated = $failed = 0;
+        $errors = [];
+
+        foreach ($parsed['rows'] as ['line' => $line, 'data' => $data]) {
+            try {
+                $result = $this->importRow($request, $admin, $class, $res, $map, $key, $data);
+            } catch (\Throwable $e) {
+                $result = ['error' => $e->getMessage()];
+            }
+
+            if (isset($result['error'])) {
+                $failed++;
+                count($errors) < 8 && $errors[] = __('admin::ui.import.row', ['line' => $line]) . ': ' . $result['error'];
+            } elseif ($result['created']) {
+                $created++;
+            } else {
+                $updated++;
+            }
+        }
+
+        $text = __('admin::ui.import.done', ['created' => $created, 'updated' => $updated, 'failed' => $failed]);
+        $errors !== [] && $text .= ' ' . implode('; ', $errors);
+
+        return $back->with('admin_flash', ['type' => $failed === 0 ? 'success' : ($created + $updated > 0 ? 'info' : 'error'), 'text' => $text]);
+    }
+
+    /**
+     * Одна строка CSV через тот же путь, что и форма: проверка правил, fromInput, колонки модели, поля со своим сохранением.
+     *
+     * @param array<string, Field> $map колонка файла => поле
+     * @param array<string, string> $data
+     * @return array{created: bool}|array{error: string}
+     */
+    private function importRow(Request $request, Admin $admin, string $class, Resource $res, array $map, string $key, array $data): array
+    {
+        $id = trim((string) ($data[$key] ?? ''));
+        $record = $id === '' ? null : $class::find($id, false);
+        $creating = $record === null;
+
+        if (!$admin->can($creating ? 'create' : 'update', $class, ...($creating ? [] : [$record]))) {
+            return ['error' => __('admin::ui.import.forbidden')];
+        }
+
+        $rr = new ResourceRequest($request, $record, $creating ? 'store' : 'update');
+        $present = [];
+
+        foreach ($map as $column => $field) {
+            $present[$field->name] = CsvPorter::raw($field, (string) ($data[$column] ?? ''));
+        }
+
+        $fields = array_values(array_filter($res->leaves($rr), static fn (Field $f): bool => $f->onForm && !$f->readonly && ($creating || array_key_exists($f->name, $present))));
+
+        $input = $rules = $labels = [];
+
+        foreach ($fields as $field) {
+            $input[$field->name] = array_key_exists($field->name, $present) ? $present[$field->name] : ($field instanceof \Modules\Admin\Fields\Boolean ? '0' : $field->default);
+            $rules[$field->name] = $field->rulesFor($creating);
+            $labels[$field->name] = $field->label;
+        }
+
+        $validator = Validator::make($input, $rules, [], $labels);
+
+        if ($validator->fails()) {
+            $messages = [];
+
+            foreach ($validator->errors() as $list) {
+                foreach ((array) $list as $message) {
+                    $messages[] = (string) $message;
+                }
+            }
+
+            return ['error' => implode(', ', array_slice($messages, 0, 3))];
+        }
+
+        $meta = $class::metadata();
+        $model = $record ?? new ($class::modelClass())();
+        $before = $record === null ? [] : $res->values($record);
+        $assign = $later = [];
+
+        foreach ($fields as $field) {
+            $field->original = $before[$field->name] ?? null;
+            $value = $field->fromInput($input[$field->name], $request);
+
+            if ($field->hasSaver()) {
+                $later[] = [$field, $value];
+                continue;
+            }
+
+            if ($value === Field::SKIP) {
+                continue;
+            }
+
+            if ($value === '' && ($meta->fieldByColumn($field->name)?->nullable ?? false)) {
+                $value = null;
+            }
+
+            $assign[$field->name] = $value;
+        }
+
+        $assign = $res->filling($request, $creating ? null : $record, $assign);
+        $model->forceFill($assign)->save();
+
+        foreach ($later as [$field, $value]) {
+            $field->persist($model, $value, $request);
+        }
+
+        $res->afterSave($request, $model, $creating, 'import');
+
+        return ['created' => $creating];
     }
 
     # ================================================================ язык и уведомления

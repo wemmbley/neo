@@ -29,7 +29,8 @@ final class ExceptionPage
         return View::render('diagnostic::ExceptionPage', [
             'title' => $payload['short'] . ' · ' . $status,
             'payload' => (string) json_encode($payload, self::JSON),
-            'viewer' => self::viewer(),
+            'viewer' => self::script('neo-profile-view.js'),
+            'exporter' => self::script('neo-profile-export.js'),
         ]);
     }
 
@@ -43,11 +44,11 @@ final class ExceptionPage
         }
     }
 
-    /** Код графика профиля (общий с админкой) встраивается в страницу: она не должна зависеть от раздачи статики. */
-    private static function viewer(): string
+    /** Скрипты из public/Resources/JS (график профиля и выгрузка для ИИ) встраиваются в страницу: она не должна зависеть от раздачи статики. */
+    private static function script(string $name): string
     {
-        $file = base_path('public/Resources/JS/neo-profile-view.js');
+        $file = base_path('public/Resources/JS/' . $name);
 
-        return is_file($file) ? str_replace('</script', '<\/script', (string) file_get_contents($file)) : '';
+        return is_file($file) ? str_replace('</script', '<\\/script', (string) file_get_contents($file)) : '';
     }
 }

@@ -1,0 +1,529 @@
+Идея: сделать загрузку страниц молниеносной.
+
+Ближайшие аналоги:
+- Gatsby прямой аналог.
+- Next.js — похожая идея через Cache Tags.
+- Astro — Islands Architecture.
+- Fresh — похожая концепция.
+- Qwik - Resumability.
+
+После работ удалить данный файл.
+
+Описание концепции:
+Надо базово продумать что мы выносим в .env, а чем дополняем базовый View конфиг. Далее о самой концепции.
+Neo базово из коробки работает сейчас весьма нагруженно для фронта. 
+У него Blade, огромный контейнер, да ещё и Quas (Tailwind JS CDN analogue), Wex (Vuejs CDN analogue). 
+Ему реально плохо при первой загрузки страницы на фоне Performance Marketing агенств. 
+Которые идут проще. Сделали себе HTML-страничку, и она грузится буквально за 0.05с. 
+Я предлагаю поступить следующим образом. Сделать компилятор для избранных страниц. 
+То есть базово страницы грузятся динамически, но по аольтернативной стратегии - из кэша.
+И кэш этот не простой (иначе у нас всё ещё 2 зависимости JS которым в рантайме нужно покрасить страницу и сделать её джс динамичным).
+Я предлагаю сделать 2 отдельные компиляции:
+- Встроенный JS-компилятор написать специализированный, как отдельный сборщик Wex.
+Мы внутри Neo будем во время компиляции разово к нему обращаться и получать результат на чистом JS со вшитым HTML.
+- Встроенный JS-компилятор для Quas, который позволяет нам обходить древо используемых 
+в файле классов, и генерировать только под них CSS свойства. 
+Благодаря этому страницы на Neo будут летать в буквальном смысле слова, а вся нагрузка 
+с клиента и сервера уйдут на ближайший CDN сервер который загрузит наш HTML. В данном 
+контексте у нас один сервер на котором нео лежит, с него и будет грузится, так что без CDN.
+Но в идеале в будущем можно будет распределенную инфру простроить по миру для гиперскорости.
+Причём скомпилированные HTML-страницы будут ложиться в public/ папку, и сразу всем будут доступны.
+Одна HTML страница содержит в себе только свой скоуп JS и CSS. Это подобие SSG-паттерна. 
+То есть nginx/swoole смогут сразу отдавать HTML не загружая ничего дополнительного.
+В идеале у нас должно быть соответствие URL к public/ директории как в Nuxt/Next роутинге.
+То есть базово надо nginx/swoole так настроить, чтобы у них был алгоритм:
+1. Ищем по роуту конкретный html в public/ папке.
+2. Если не находим, поднимаем Neo и роутер сам всё сделает.
+3. Если ничего не найдено, на уровне nginx/swoole надо предусмотреть 404 страницу.
+На пограничном кейсе огромного интернет-магазина миллионика, важно предусмотреть способ обновления карточки товара. 
+Есть альтернативный способ реализации моей идеи - rolldown oxc-compiler встроенный в Neo/View/Builder.
+Сделать демона принимающего события. Он может принять события перебилдить весь сайт, а может точечно 1 роут.
+Если без демона, то хотя бы точечно запустить этот oxc-compiler.
+Флоу следующий:
+- Пользователь отредактировал товар
+- Выполнилось событие "сохранение"
+- Подпищик события вызывает демона или поднимает rolldown еденично
+- Мы получаем перекомпилируемый html файл. 
+Для крупного магазина я бы использовал очередь задач и точечный процесс сборки.
+Так же необходимо предусмотреть идемпотентность одних и тех же страниц, чтобы компилятор точно запускал лишь раз.
+То есть мы утилизируем все компиляции одного конкретного файла из очереди за раз и берём только последнюю.
+Сама сборка должна быть достаточно быстрой, чтобы если в штате много сотрудников каждую секунду с 50рпс обновляют товарку, сайт не лёг джобами.
+Так же необходимо оформить стратегию автоматической рекомпиляции в случае запущенного демона. Отсматривать он должен Blade файлы, которые зарегестрированы в системе. 
+Регистрация Blade файлов проходит через return view('blade', [])->compile(); в данном случае compile() выступает регистратором блейда и за ней демон будет следить. 
+Откуда демон узнает об этой вьюхе, через какой порт доступа? Например такие компиляции могут генерировать первичный слой HTML-файлов в public/, там уже Blade шаблонизатор отработан.
+То есть compile() на этом уровне должен сравнивать по хэшу не изменился ли HTML файл с предыдущей компиляции и перекомпилировать его если изменился. Следовательно HTML изменится, его хэш-сумма. Следовательно демон его подхватит и рекомпилирует. 
+То есть в этом смысле демон следит за HTML файлами, и если хэш-сумма изменилась, значит файл надо докомпилировать, сейчас там 1/2 лежит. 
+То есть Blade компилирует, node демон через свои компиляторы векса и кваса доомпилирует окончательно. Сперва убираем Blade-тэги самим блейдом получая статику, затем убираем wex-теги получая чистый JS, затем убираем Quas теги, получая критический CSS в начало страницы.
+На выходе абсолютный кристалл скорости: критический CSS, критический JS, и чистый HTML. Если у нас есть динамика, например нотификейшены, Wex продолжает работать и обрабатывать их, так как его код динамики всё ещё остаётся в рантайме просто переписан на нативный JS который внедрён прямо в <script> одной конкретной страницы. 
+
+Пример режимов (черновик, можно менять как угодно):
+Режим		Назначение
+build		Однократная сборка конкретной страницы
+watch		Пересборка при изменении исходников
+daemon		Постоянный обработчик событий приложения
+build:all	Полная компиляция сайта
+
+Остаётся нерешенным пункт графа зависимостей, если карточка товара отображается в 3х местах на сайте. И нерешен пункт условного меню, если оно приходит например строго по API.
+Если все эти проблемы решим, то Neo можно будет в будущем использовать как dev-окружение перед пушем в прод обычных HTML страниц.
+А его базу данных выносить в критический JSON на старте страницы. Это идеально для малых сайтов что хостятся на гитхаб пейджс. 
+Так же в Wex есть встроенный механизм загрузки JSON по ссылке через $wire.get(). Благодаря этому мы можем всю базу скинуть в папку data/ в формат JSON, и там удобно хранить данные. 
+Это будет отдельный слой компиляции БД в JSON перед релизом на гит-пейджс. Очевидно для крупного и среднего интернет-магазина такое не подойдет. Но для малых - необходимость!
+Так же должен быть сборщик мусора. Если нигде не используется та или иная дата из БД - мы её просто не записываем в JSON.
+Так мы открываем новое слово в разработке софта в мире дорогих хостингов и медленных сайтов. Идеальный баланс. Dao.
+
+На выходе мы имеем несколько режимов View Runtime:
+- Динамический (база из коробки)
+- Компилируемо-статический (view()->compile())
+И дополнительно DatabaseCompiler для JSON структур.
+Причём от $wire.get() можно отказаться, как и от отдельных структур, это лишний RPS.
+Сразу пробрасываем JSON как критчиеский каждой отдельной странице.
+Что касается меню, проблема решена запечением, через снепшот меню в момент сборки. Еще выше - запекать все запросы. Тут надо уже думать как сборщики связывать в этом огромном пайплайне.
+Что касается графа, решение которое подкинул ИИ:
+
+"Принцип следующий:
+
+При компиляции каждой страницы Dao записывает, какие ресурсы она использует.
+
+Например, товар product:172 выводится в трёх местах:
+product:172
+    │
+    ├── route:/
+    │     └── index.html
+    │
+    ├── route:/catalog
+    │     └── catalog/index.html
+    │
+    └── route:/products/iphone-17
+          └── products/iphone-17/index.html
+
+
+Как это работает:
+1. Компилируем главную страницу. Dao фиксирует зависимость от product:172.
+2. Компилируем каталог. Фиксирует ту же зависимость.
+3. Компилируем карточку товара. Снова фиксирует её.
+4. Сотрудник изменяет товар.
+5. Neo публикует событие product.updated.
+6. Dao обращается к графу и получает все три маршрута.
+7. Добавляет три задачи на пересборку.
+Дальше включается Build Coalescing:
+
+Если один товар изменили 50 раз подряд, задачи одинаковых маршрутов объединяются. Каждая страница собирается по последнему актуальному состоянию товара.
+
+Где хранить граф:
+storage/dao/
+    manifest.json
+    dependencies.json
+
+
+Например, dependencies.json:
+{
+  "product:172": [
+    "/",
+    "/catalog",
+    "/products/iphone-17"
+  ]
+}
+
+
+Важное дополнение: граф должен быть двусторонним.
+Resource → Routes
+Route → Resources
+
+
+Это позволяет эффективно решать обе задачи:
+- Изменился товар → найти страницы для пересборки.
+- Изменилась страница → обновить её зависимости, удалив старые и добавив новые.
+И ещё один нюанс: зависимости нужно регистрировать автоматически во время Blade-компиляции и рендеринга компонентов, а не вручную прописывать для каждой страницы.
+
+Таким образом, карточка товара может встречаться хоть в тысяче мест сайта. Dao будет знать все тысячу зависимостей и пересобирать только затронутые HTML-артефакты."
+
+Пример оптимизированной страницы скорости которой надо добиться (взята из интернета):
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repalm — SEO &amp; Performance Marketing Agency</title>
+<meta name="description" content="Repalm is a boutique team of experienced specialists with 13+ years of successful website promotion.">
+<link rel="canonical" href="https://repalm.biz/">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0F1235">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://repalm.biz/">
+<meta property="og:site_name" content="Repalm">
+<meta property="og:title" content="Repalm — SEO &amp; Performance Marketing Agency">
+<meta property="og:description" content="Repalm is a boutique team of experienced specialists with 13+ years of successful website promotion.">
+<meta property="og:image" content="https://repalm.biz/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Repalm — performance marketing agency">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ProfessionalService",
+  "@id": "https://repalm.biz/#organization",
+  "name": "Repalm",
+  "url": "https://repalm.biz/",
+  "logo": "https://repalm.biz/img/logo.svg",
+  "image": "https://repalm.biz/og-image.png",
+  "description": "Repalm is a boutique team of experienced specialists with 13+ years of successful website promotion.",
+  "email": "pavlutskyi@repalm.biz",
+  "foundingDate": "2013",
+  "numberOfEmployees": {
+    "@type": "QuantitativeValue",
+    "minValue": 80
+  },
+  "areaServed": "Worldwide",
+  "knowsAbout": ["SEO", "Performance marketing", "Keyword research", "Copywriting", "Link building"],
+  "contactPoint": {
+    "@type": "ContactPoint",
+    "contactType": "sales",
+    "email": "pavlutskyi@repalm.biz",
+    "availableLanguage": ["English", "Ukrainian"]
+  },
+  "hasOfferCatalog": {
+    "@type": "OfferCatalog",
+    "name": "Services",
+    "itemListElement": [
+      {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "SEO for websites"}},
+      {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Research and strategy"}},
+      {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Copywriting"}},
+      {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Keyword research and briefs"}}
+    ]
+  }
+}
+</script>
+<style>
+:root {
+  --ink: #14163A;
+  --navy: #0F1235;
+  --accent: #5864FF;
+  --accent-text: #3F4BE6;
+  --lavender: #AEB4FF;
+  --yellow: #FFDE7A;
+  --muted: #4B4E6B;
+  --line: #D5D8F7;
+  --white: #FFFFFF;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: 'Avenir Next', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--white);
+  background-image:
+    radial-gradient(760px 620px at 88% 260px, rgba(174, 180, 255, .45), rgba(174, 180, 255, 0) 70%),
+    radial-gradient(520px 460px at 8% 640px, rgba(255, 222, 122, .40), rgba(255, 222, 122, 0) 70%),
+    radial-gradient(520px 380px at 45% 0, rgba(88, 100, 255, .10), rgba(88, 100, 255, 0) 70%),
+    linear-gradient(180deg, #FFFFFF 0, #F4F5FF 1000px, #F4F5FF 1500px, #FFFFFF 2300px);
+  background-repeat: no-repeat;
+  overflow-x: hidden;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+a:focus-visible, label:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3, p { margin: 0; }
+[id] { scroll-margin-top: 16px; }
+
+.container { max-width: 1200px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+.eyebrow { margin-bottom: 16px; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-text); }
+.mark { box-shadow: inset 0 -.3em 0 var(--yellow); }
+
+.site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 20px; padding-bottom: 20px; }
+.logo img { width: 113px; height: 27px; }
+.nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; background: var(--navy); border-radius: 999px; font-size: 15px; font-weight: 700; color: var(--white); box-shadow: 0 10px 24px rgba(15, 18, 53, .18); }
+.nav a { padding: 10px 24px; border-radius: 999px; transition: background .2s, color .2s; }
+.nav a:hover { background: var(--yellow); color: var(--ink); }
+.cta { display: inline-flex; align-items: center; gap: 10px; padding: 13px 14px 13px 26px; border-radius: 999px; background: var(--yellow); color: var(--ink); font-size: 15px; font-weight: 800; box-shadow: 0 10px 24px rgba(255, 222, 122, .55); transition: transform .2s; }
+.cta:hover { transform: translateY(-2px); }
+.cta-icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: var(--white); }
+
+.hero { padding-top: 48px; padding-bottom: 96px; }
+.hero h1 { max-width: 900px; margin-bottom: 28px; font-size: clamp(40px, 6.4vw, 76px); line-height: 1.02; letter-spacing: -.035em; font-weight: 800; }
+.hero p { max-width: 680px; font-size: 20px; line-height: 1.6; color: var(--muted); }
+
+.ticker { overflow: hidden; padding: 36px 0; }
+.ticker-band { width: 104%; margin-left: -2%; overflow: hidden; padding: 22px 0; background: var(--navy); color: var(--white); font-size: 22px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; transform: rotate(-1.5deg); }
+.ticker-track { display: flex; width: max-content; animation: ticker 45s linear infinite; }
+.ticker-group { display: flex; flex: none; align-items: center; gap: 36px; padding-right: 36px; }
+.ticker-group span:nth-child(4n+3) { color: var(--lavender); }
+.ticker-group i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--yellow); }
+@keyframes ticker { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
+
+.about { padding: 24px; }
+.about-card { position: relative; overflow: hidden; max-width: 1200px; margin: 0 auto; padding: clamp(36px, 6vw, 80px); background: var(--navy); color: var(--white); border-radius: 40px; }
+.about-card > * { position: relative; }
+.about .eyebrow { margin-bottom: 20px; color: var(--yellow); }
+.about h2 { max-width: 640px; margin-bottom: clamp(36px, 5vw, 64px); font-size: clamp(32px, 5vw, 60px); line-height: 1.04; letter-spacing: -.035em; font-weight: 800; }
+.dot { position: absolute; border-radius: 50%; }
+.dot-1 { right: -90px; top: -110px; width: 360px; height: 360px; background: var(--accent); opacity: .55; }
+.dot-2 { right: 150px; top: 120px; width: 88px; height: 88px; background: var(--yellow); }
+.dot-3 { right: 40px; top: 190px; width: 22px; height: 22px; border: 3px solid var(--lavender); }
+.facts { margin: 0; border-top: 1px solid rgba(255, 255, 255, .2); }
+.fact { display: flex; flex-wrap: wrap; align-items: baseline; gap: 14px 48px; padding: 32px 0; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.fact dt { flex: 0 1 280px; font-size: clamp(22px, 2.4vw, 30px); line-height: 1.3; font-weight: 800; letter-spacing: -.02em; color: var(--yellow); }
+.fact dd { flex: 1 1 380px; min-width: 0; max-width: 760px; margin: 0; font-size: clamp(18px, 1.9vw, 24px); line-height: 1.45; letter-spacing: -.01em; font-weight: 600; }
+.fact dd span { color: var(--lavender); }
+
+.story { padding-top: 48px; padding-bottom: 24px; }
+.story-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 48px 64px; }
+.story-text { flex: 1 1 360px; min-width: 0; }
+.story .eyebrow { margin-bottom: 8px; }
+.story-year { margin-bottom: 20px; font-size: clamp(110px, 17vw, 210px); line-height: .95; letter-spacing: -.05em; font-weight: 800; color: var(--accent); }
+.story-year span { box-shadow: inset 0 -.16em 0 var(--yellow); }
+.story-lead { max-width: 440px; margin-bottom: 24px; font-size: 24px; line-height: 1.35; letter-spacing: -.01em; font-weight: 700; }
+.story-text p:not([class]) { max-width: 480px; font-size: 17px; line-height: 1.65; color: var(--muted); }
+.story-text p:not([class]) + p { margin-top: 14px; }
+.story-collage { flex: 1.2 1 420px; min-width: 0; display: flex; justify-content: center; }
+.story-collage img { width: 100%; max-width: 480px; height: auto; }
+
+.photos { flex: 0 0 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 28px 32px; padding: 8px 0; }
+.photos img { flex: 1 1 200px; min-width: 0; max-width: 280px; height: auto; aspect-ratio: 1 / 1; object-fit: cover; border: 3px solid var(--accent); border-radius: 24px; box-shadow: 0 20px 44px rgba(15, 18, 53, .14); transform: rotate(-2deg); }
+.photos img:nth-child(even) { transform: rotate(2deg); }
+
+.timeline { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 32px 28px; margin: 24px 0 0; padding: 0; list-style: none; }
+.timeline li { flex: 1 1 220px; min-width: 0; position: relative; padding-top: 28px; border-top: 2px solid var(--accent); }
+.timeline li::before { content: ''; position: absolute; left: 0; top: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--yellow); border: 3px solid var(--accent); }
+.timeline time { display: block; margin-bottom: 8px; font-size: 34px; line-height: 1; letter-spacing: -.03em; font-weight: 800; color: var(--accent); }
+.timeline h3 { margin-bottom: 8px; font-size: 18px; line-height: 1.25; letter-spacing: -.01em; }
+.timeline p { font-size: 15px; line-height: 1.6; color: var(--muted); }
+
+.services { padding-top: 72px; padding-bottom: 72px; }
+.services h2 { max-width: 680px; margin-bottom: 48px; font-size: clamp(30px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -.03em; font-weight: 800; }
+.tabs { position: relative; display: flex; flex-wrap: wrap; gap: 24px 32px; align-items: stretch; }
+.tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.tab-list { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.tab { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 28px; border: 2px solid var(--line); border-radius: 999px; font-size: clamp(20px, 2.2vw, 26px); font-weight: 800; letter-spacing: -.02em; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.tab:hover { border-color: var(--accent); }
+.tab svg { flex: none; opacity: 0; transform: translateX(-8px); transition: opacity .2s, transform .2s; }
+.tab-panels { flex: 1.3 1 420px; min-width: 0; display: flex; flex-direction: column; }
+.panel { display: none; flex: 1; position: relative; overflow: hidden; min-height: 340px; padding: clamp(28px, 4vw, 48px); border-radius: 36px; }
+.panel::after { content: ''; position: absolute; right: -90px; bottom: -120px; width: 240px; height: 240px; border-radius: 50%; background: rgba(255, 255, 255, .10); }
+.panel > * { position: relative; z-index: 1; }
+.panel-icon { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: 28px; border-radius: 50%; background: var(--yellow); color: var(--ink); }
+.panel h3 { margin-bottom: 16px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.08; letter-spacing: -.03em; }
+.panel p { max-width: 520px; font-size: 18px; line-height: 1.6; }
+.panel-1 { background: var(--accent-text); color: var(--white); }
+.panel-2 { background: var(--yellow); color: var(--ink); }
+.panel-3 { background: var(--navy); color: var(--white); }
+.panel-4 { background: var(--lavender); color: var(--ink); }
+.panel-2 .panel-icon, .panel-4 .panel-icon { background: var(--navy); color: var(--white); }
+#svc-1:checked ~ .tab-panels .panel-1, #svc-2:checked ~ .tab-panels .panel-2, #svc-3:checked ~ .tab-panels .panel-3, #svc-4:checked ~ .tab-panels .panel-4 { display: block; }
+#svc-1:checked ~ .tab-list .tab-1, #svc-2:checked ~ .tab-list .tab-2, #svc-3:checked ~ .tab-list .tab-3, #svc-4:checked ~ .tab-list .tab-4 { background: var(--navy); border-color: var(--navy); color: var(--white); }
+#svc-1:checked ~ .tab-list .tab-1 svg, #svc-2:checked ~ .tab-list .tab-2 svg, #svc-3:checked ~ .tab-list .tab-3 svg, #svc-4:checked ~ .tab-list .tab-4 svg { opacity: 1; transform: none; color: var(--yellow); }
+#svc-1:focus-visible ~ .tab-list .tab-1, #svc-2:focus-visible ~ .tab-list .tab-2, #svc-3:focus-visible ~ .tab-list .tab-3, #svc-4:focus-visible ~ .tab-list .tab-4 { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.contact { padding-bottom: 24px; }
+.contact-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 40px 64px; padding: clamp(48px, 7vw, 96px) 0; color: var(--accent-text); }
+.contact-text { flex: 1 1 340px; min-width: 0; }
+.contact h2 { margin-bottom: 16px; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -.03em; font-weight: 800; }
+.contact-text p:last-child { max-width: 440px; font-size: 18px; line-height: 1.6; }
+.contact-links { flex: 1 1 420px; min-width: 0; display: flex; flex-wrap: wrap; gap: 24px 20px; }
+.contact-item { flex: 1 1 190px; min-width: 0; text-align: center; }
+.contact-item p { margin-top: 14px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px 24px; border-radius: 999px; background: var(--white); border: 2px solid var(--accent-text); font-size: 18px; font-weight: 800; line-height: 1; transition: background .2s, border-color .2s, transform .2s; }
+.btn:hover { background: var(--yellow); border-color: var(--yellow); transform: translateY(-2px); }
+
+.site-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding-top: 32px; padding-bottom: 40px; font-size: 14px; color: var(--muted); }
+.site-footer img { width: 113px; height: 27px; }
+
+@media (max-width: 720px) {
+  .nav { order: 3; width: 100%; justify-content: center; font-size: 14px; }
+  .nav a { padding: 10px 16px; }
+  .hero { padding-top: 24px; padding-bottom: 56px; }
+  .hero p { font-size: 18px; }
+  .about { padding: 16px; }
+  .about-card { border-radius: 28px; }
+  .dot-2, .dot-3 { display: none; }
+  .tab { padding: 16px 22px; }
+  .panel { min-height: 0; border-radius: 28px; }
+}
+@media (max-width: 600px) {
+  .container { padding-left: 16px; padding-right: 16px; }
+  .photos { gap: 20px 16px; }
+  .photos img { flex-basis: 130px; border-radius: 18px; }
+}
+</style>
+</head>
+<body>
+
+<header class="site-header container">
+  <a class="logo" href="#top" aria-label="Repalm, back to top"><img src="/img/logo.svg" alt="Repalm" width="113" height="27"></a>
+  <nav class="nav" aria-label="Main">
+    <a href="#about">About</a>
+    <a href="#story">Our story</a>
+    <a href="#services">Services</a>
+  </nav>
+  <a class="cta" href="#contact">Get in touch<span class="cta-icon"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
+</header>
+
+<main>
+
+<section id="top" class="hero container">
+  <h1>Repalm is a <span class="mark">performance marketing</span> agency</h1>
+  <p>We are a boutique team of experienced specialists focused on website promotion. We work with startups, online services and e-commerce stores, and put quality of service and results first.</p>
+</section>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-band">
+    <div class="ticker-track">
+      <div class="ticker-group">
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+      </div>
+      <div class="ticker-group">
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+        <span>SEO for websites</span><i></i><span>Research and strategy</span><i></i><span>Copywriting</span><i></i><span>Keyword research and briefs</span><i></i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="about" class="about">
+  <div class="about-card">
+    <div class="dot dot-1" aria-hidden="true"></div>
+    <div class="dot dot-2" aria-hidden="true"></div>
+    <div class="dot dot-3" aria-hidden="true"></div>
+    <p class="eyebrow">About us</p>
+    <h2>Website promotion built around results</h2>
+    <dl class="facts">
+      <div class="fact">
+        <dt>Who we are</dt>
+        <dd>Repalm is a team of experienced specialists. <span>Every project is handled by seasoned professionals who know the field.</span></dd>
+      </div>
+      <div class="fact">
+        <dt>How we work</dt>
+        <dd>We work in a boutique model, <span>with close contact with clients and quality of results as the main priority.</span></dd>
+      </div>
+      <div class="fact">
+        <dt>What we focus on</dt>
+        <dd>We help businesses increase their visibility in search <span>and turn it into steady organic traffic.</span></dd>
+      </div>
+    </dl>
+  </div>
+</section>
+
+<section id="story" class="story container">
+  <div class="story-grid">
+    <div class="story-text">
+      <h2 class="eyebrow">Our story</h2>
+      <p class="story-year"><span>2013</span></p>
+      <p class="story-lead">The year Repalm was founded.</p>
+      <p>Repalm began as a small team of freelancers. Today we are 80+ specialists working in some of the most competitive niches, and we keep growing.</p>
+      <p>Our SEO specialists and webmasters work alongside developers, automation engineers, content managers, link builders, recruiters and HR, so every project gets a complete approach.</p>
+      <p>We have worked fully remotely since 2022 and value simple, transparent communication.</p>
+    </div>
+    <div class="story-collage">
+      <img src="/img/team-events.webp" alt="Repalm team at events and conferences" width="573" height="549" loading="lazy" decoding="async">
+    </div>
+    <div class="photos">
+      <img src="/img/team-fireplace.webp" alt="Repalm team by the fireplace" width="560" height="638" loading="lazy" decoding="async">
+      <img src="/img/team-outdoors.webp" alt="Repalm team outdoors" width="560" height="539" loading="lazy" decoding="async">
+      <img src="/img/team-balcony.webp" alt="Repalm team on a balcony" width="560" height="560" loading="lazy" decoding="async">
+      <img src="/img/team-grass.webp" alt="Repalm team on the grass" width="560" height="560" loading="lazy" decoding="async">
+    </div>
+    <ol class="timeline">
+      <li>
+        <time datetime="2013">2013</time>
+        <h3>A small team of freelancers</h3>
+        <p>Three to five people working on keyword research and website promotion. Our guides on semantics were read by hundreds of thousands, and our brief templates are still used by the SEO community.</p>
+      </li>
+      <li>
+        <time datetime="2020">2020</time>
+        <h3>Office and agency</h3>
+        <p>We opened an office and built the core of the team. By then we had completed more than 1,500 projects for hundreds of clients.</p>
+      </li>
+      <li>
+        <time datetime="2022">2022</time>
+        <h3>Fully remote, new departments</h3>
+        <p>We moved to a remote format and opened new departments, including content and outreach. All services came together as one: comprehensive website promotion.</p>
+      </li>
+      <li>
+        <time datetime="2023">2023</time>
+        <h3>Rebrand to Repalm</h3>
+        <p>The year we rebranded to Repalm. We formed dedicated teams, including for startups and online stores, and kept growing.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="services" class="services container">
+  <p class="eyebrow">Services</p>
+  <h2>What we do for our clients</h2>
+  <div class="tabs">
+    <input type="radio" name="service" id="svc-1" checked>
+    <input type="radio" name="service" id="svc-2">
+    <input type="radio" name="service" id="svc-3">
+    <input type="radio" name="service" id="svc-4">
+    <div class="tab-list">
+      <label for="svc-1" class="tab tab-1"><span>SEO for websites</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></label>
+      <label for="svc-2" class="tab tab-2"><span>Research and strategy</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></label>
+      <label for="svc-3" class="tab tab-3"><span>Copywriting</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></label>
+      <label for="svc-4" class="tab tab-4"><span>Keyword research and briefs</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></label>
+    </div>
+    <div class="tab-panels">
+      <article class="panel panel-1">
+        <div class="panel-icon"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+        <h3>SEO for websites</h3>
+        <p>Comprehensive website promotion in Google. A dedicated full-time specialist works on your project and stays in direct contact with you, almost daily.</p>
+      </article>
+      <article class="panel panel-2">
+        <div class="panel-icon"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.1 5.5-5.5 2.1 2.1-5.5z"/></svg></div>
+        <h3>Research and strategy</h3>
+        <p>A 12+ month promotion strategy built on keyword research, competitor link analysis, and technical and E-E-A-T audits of your site.</p>
+      </article>
+      <article class="panel panel-3">
+        <div class="panel-icon"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></div>
+        <h3>Copywriting</h3>
+        <p>We write texts that reach the top of search. We work in the most competitive niches and know which texts deliver the best results.</p>
+      </article>
+      <article class="panel panel-4">
+        <div class="panel-icon"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg></div>
+        <h3>Keyword research and briefs</h3>
+        <p>We collect keyword clusters and prepare briefs for copywriters. We are recognized as the best team in keyword research and briefs, so your texts will be written from briefs at a level no one has matched.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="contact" class="contact container">
+  <div class="contact-inner">
+    <div class="contact-text">
+      <p class="eyebrow">Contact</p>
+      <h2>Let's talk about <span class="mark">your website</span></h2>
+      <p>Tell us about your project and we will get back to you.</p>
+    </div>
+    <div class="contact-links">
+      <div class="contact-item">
+        <a class="btn" href="https://www.linkedin.com/in/alexpavlutskiy/" target="_blank" rel="noopener">LinkedIn</a>
+        <p>in/alexpavlutskiy</p>
+      </div>
+      <div class="contact-item">
+        <a class="btn" href="mailto:pavlutskyi@repalm.biz"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 006 0v-1a10 10 0 10-3.9 7.9"/></svg>Email</a>
+        <p>pavlutskyi@repalm.biz</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="site-footer container">
+  <img src="/img/logo.svg" alt="Repalm" width="113" height="27" loading="lazy">
+  <span>© 2026 Repalm. All rights reserved.</span>
+</footer>
+
+</body>
+</html>
+
+Итоги:
+Возможно, это одна из красивейших идей инженерии: сложность системы позволяет сделать простым её результат.

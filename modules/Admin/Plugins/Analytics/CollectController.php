@@ -8,7 +8,7 @@ use Neo\Network\Http\Request;
 use Throwable;
 
 /**
- * Публичный приём событий трекера Wex: POST <collect_path> (по умолчанию /analytics/collect).
+ * Публичный приём событий трекера Compilers: POST <collect_path> (по умолчанию /analytics/collect).
  *
  * Горячий путь: его дёргают посетители сайта, поэтому здесь нет БД, сессий, CSRF и тяжёлых проверок. Один разбор JSON,
  * простая валидация и одна запись в конец файла. Что защищает от мусора:

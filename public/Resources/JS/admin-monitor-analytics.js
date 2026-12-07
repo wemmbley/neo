@@ -1,9 +1,9 @@
 /*
- * Мониторинг → Аналитика. Данные: NDJSON с сервера админки (EventStore), разбор и подсчёт делает analyze из вьюера Wex
+ * Мониторинг → Аналитика. Данные: NDJSON с сервера админки (EventStore), разбор и подсчёт делает analyze из вьюера Compilers
  * (WexMonitoringViewer.analyze), тот же код, что в оригинальном вьюере: цифры совпадают с ним.
  *
  * Обзор, формы, проблемы и события рисуются родными виджетами Admin (перетаскиваются и прячутся, как всё остальное).
- * Карта кликов и воронки интерактивны (iframe страницы, редактор воронок), поэтому там встроен сам вьюер Wex
+ * Карта кликов и воронки интерактивны (iframe страницы, редактор воронок), поэтому там встроен сам вьюер Compilers
  * с выключенной шапкой и вкладками: переключением вкладок управляет Admin.
  */
 (function (global) {
@@ -70,7 +70,7 @@
                 '<pre class="am-code" data-copy>' + esc(tag) + '</pre>' +
                 '<div class="am-toolbar" style="margin-top:.75rem"><button type="button" class="ws-btn" data-an-copy><i class="fa-regular fa-copy"></i>Копировать</button>' +
                 '<span class="ws-status">Адрес приёма: <code>' + esc(cfg.collect) + '</code> · сайт: <code>' + esc(cfg.site) + '</code></span></div>' +
-                '<p class="mt-3 text-sm text-[#8795a8]">Значения полей форм трекер не читает. IP в хранилище сокращается. Подробности и все атрибуты: <code>PROTOCOL.MD</code> плагина Wex.</p>'
+                '<p class="mt-3 text-sm text-[#8795a8]">Значения полей форм трекер не читает. IP в хранилище сокращается. Подробности и все атрибуты: <code>PROTOCOL.MD</code> плагина Compilers.</p>'
         }
 
         function drawOverview() {
@@ -225,7 +225,7 @@
                 ], log, { empty: 'Событий нет' }) + '</div></div>', true)
         }
 
-        /** Встроенный вьюер Wex для интерактивных вкладок: один экземпляр на вкладку, шапка и вкладки скрыты стилями. */
+        /** Встроенный вьюер Compilers для интерактивных вкладок: один экземпляр на вкладку, шапка и вкладки скрыты стилями. */
         function embed(tab) {
             const host = ws.body(tab, tab)
             if (!host) return

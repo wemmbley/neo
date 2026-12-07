@@ -8,7 +8,7 @@
     <script>window.Quas = { AutoDarkMode: false };</script>
     <script src="{{ $admin->asset('JS/Quas.js') }}"></script>
     <script src="{{ $admin->asset('JS/wex.min.js') }}"></script>
-    <script>window.jQuery = window.jQuery || window.$; /* плагины Wex берут jQuery из global.jQuery; встроенного $ Wex достаточно */</script>
+    <script>window.jQuery = window.jQuery || window.$; /* плагины Compilers берут jQuery из global.jQuery; встроенного $ Compilers достаточно */</script>
     @yield('assets')
     <link rel="stylesheet" href="{{ resource('Fonts/FontAwesome/css/all.css') }}">
     <style>
@@ -19,7 +19,7 @@
         body :is(a[href], button, summary, select, label[for], [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"]) { cursor: pointer }
         body :is(button, input, select, textarea):disabled, body [aria-disabled="true"] { cursor: not-allowed }
 
-        /* DataTable внутри карточки: своя рамка и тень Wex дублируют рамку admin-card, поэтому убираем их и смягчаем линии. */
+        /* DataTable внутри карточки: своя рамка и тень Compilers дублируют рамку admin-card, поэтому убираем их и смягчаем линии. */
         .admin-card .dt-card { border: 0; border-radius: 0; box-shadow: none; background: transparent }
         .admin-card [class*="border-slate-"] { border-color: #eaeef4 }
         .admin-card .dt-panel { border-color: #e1e6ee; box-shadow: 0 6px 18px rgba(16, 24, 40, .08) }

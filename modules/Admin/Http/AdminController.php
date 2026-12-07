@@ -290,7 +290,7 @@ final class AdminController
         ]);
     }
 
-    /** Данные таблицы: POST JSON протокола Wex DataTable. */
+    /** Данные таблицы: POST JSON протокола Compilers DataTable. */
     public function data(Request $request, string $resource): mixed
     {
         [$admin, $class, $res] = $this->open($request, $resource, 'viewAny');

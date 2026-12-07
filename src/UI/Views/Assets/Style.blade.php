@@ -14,7 +14,9 @@
         --text: rgb(234 234 232);
         --text-half: rgba(234, 234, 232, .2);
         --text-muted: rgba(234, 234, 232, 0.9);
+        --text-muted-2: rgba(234, 234, 232, 0.5);
         --contrast: rgb(13 10 12);
+        --contrast-muted: rgba(30,30,30,1);
         --font-accent: 'Gilroy', sans-serif;
         --font-default: ui-sans-serif, system-ui, sans-serif;
         --cut: 9px;
@@ -107,7 +109,7 @@
         border: 1px solid var(--text-half);
     }
     .progress {
-        width: 220px;
+        width: 230px;
         height: 20px;
         margin: 2px 15px;
     }
@@ -118,20 +120,13 @@
         background-color: var(--text-half);
     }
     .tabs-content {
-        max-width: 520px;
-        max-height: 192px;
+        width: 520px;
+        height: 192px;
         overflow: hidden;
         padding: 1rem 1.5rem;
-    }
-    .tabs-content ul {
-        list-style: none;
-        /* Эти 3 линии для Opera */
-        height: 320px;
-        overflow: scroll;
-        overflow-y: hidden;
-    }
-    .tabs-content ul li {
-        width:960px;
-        height:300px;
+        table {
+            margin-top: 10px;
+            width: 100%;
+        }
     }
 </style>

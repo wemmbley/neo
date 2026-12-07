@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Modules\CMS\Support;
 
 /**
- * JSON-документ редактора Wex → HTML на сервере. Поисковик получает готовый текст, а не пустой div, который
+ * JSON-документ редактора Compilers → HTML на сервере. Поисковик получает готовый текст, а не пустой div, который
  * заполнит w-doc в браузере. Правила повторяют wex-doc.js: те же узлы, те же формы текста, тот же фильтр ссылок.
  *
  * Узлы: root, paragraph, heading (h1..h6), text (+ format), linebreak, link. Неизвестные узлы пропускаются.

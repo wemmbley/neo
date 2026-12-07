@@ -15,7 +15,7 @@ use Neo\Information\Persistence\Storage\Storage;
 use Neo\Network\Http\Request;
 
 /**
- * Файл. Выбор через Wex Dropzone (режим form). Пустой выбор ничего не меняет.
+ * Файл. Выбор через Compilers Dropzone (режим form). Пустой выбор ничего не меняет.
  *
  * Обычный режим: в колонке лежит путь на диске (admin.disk), галочка «удалить» стирает ссылку.
  *

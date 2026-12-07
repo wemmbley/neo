@@ -71,7 +71,7 @@ final class DocsController
         return new JsonResponse($this->payload($request));
     }
 
-    /** Страница просмотрщика: шаблон `resourceapi::docs` (Blade + Quas + Wex), данные приходят сразу. */
+    /** Страница просмотрщика: шаблон `resourceapi::docs` (Blade + Quas + Compilers), данные приходят сразу. */
     public function page(Request $request): string
     {
         return view('resourceapi::docs', ['docs' => $this->payload($request)]);

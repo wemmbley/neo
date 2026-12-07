@@ -102,7 +102,7 @@
     .am-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem }
     .am-input { border: 1px solid #d5dbe5; border-radius: .5rem; padding: .35rem .7rem; font-size: .8125rem; background: #fff; color: #1d2733; min-width: 0 }
     .am-code { margin: 0; padding: .9rem 1rem; border-radius: .5rem; background: #1d2733; color: #e6edf5; font-size: .8125rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all }
-    /* Вьюер Wex внутри Admin: без своей шапки и вкладок, в цветах каркаса. */
+    /* Вьюер Compilers внутри Admin: без своей шапки и вкладок, в цветах каркаса. */
     .am-embed .wexv-top, .am-embed .wexv-tabs { display: none }
     .am-embed.wexv, .am-embed .wexv { --bg: transparent; --panel: #fff; --text: #1d2733; --muted: #8795a8; --line: #e5e9f0; --accent: #2d7ff9; --accent-s: #eaf2ff }
     .am-embed { background: transparent }

@@ -8,7 +8,7 @@ use Neo\Network\Http\Request;
 use Neo\Security\Crypt\Crypt;
 
 /**
- * Пароль. Не попадает в таблицу, на страницу записи и в Wex-state;
+ * Пароль. Не попадает в таблицу, на страницу записи и в Compilers-state;
  * при редактировании пустое поле значит «не менять».
  */
 final class Password extends Field

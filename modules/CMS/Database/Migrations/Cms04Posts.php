@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('title');
             $table->string('slug', 180);
             $table->text('excerpt')->nullable();
-            $table->longText('description')->nullable();    // Wysiwyg: JSON-документ Wex
+            $table->longText('description')->nullable();    // Wysiwyg: JSON-документ Compilers
             $table->string('status', 20)->default('draft'); // draft | published | scheduled | archived
             $table->dateTime('published_at')->nullable();
             $table->unsignedBigInteger('created_by')->nullable();

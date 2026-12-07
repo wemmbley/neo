@@ -47,14 +47,14 @@ abstract class Field
     /** Значение колонки до сохранения (при создании null): контроллер задаёт его перед fromInput(). */
     public mixed $original = null;
 
-    /** Имя Wex-рендерера ячейки таблицы или null — просто текст. */
+    /** Имя Compilers-рендерера ячейки таблицы или null — просто текст. */
     public ?string $renderer = null;
 
-    /** Путь значения в Wex-state и имя input'а; страница переопределяет их внутри Repeater. */
+    /** Путь значения в Compilers-state и имя input'а; страница переопределяет их внутри Repeater. */
     public string $path = '';
     public string $inputName = '';
 
-    /** Путь списка ошибок в Wex-state; null — ошибок у поля нет (поле внутри повторителя). */
+    /** Путь списка ошибок в Compilers-state; null — ошибок у поля нет (поле внутри повторителя). */
     public ?string $errorPath = null;
 
     /** @var list<mixed> */
@@ -277,7 +277,7 @@ abstract class Field
         return [...$this->rules, ...($creating ? $this->creationRules : $this->updateRules)];
     }
 
-    /** Библиотеки Wex, нужные полю на форме: wex-datepicker, wex-doc, wex-editor ... */
+    /** Библиотеки Compilers, нужные полю на форме: wex-datepicker, wex-doc, wex-editor ... */
     public function assets(): array
     {
         return [];
@@ -298,7 +298,7 @@ abstract class Field
         return $this->fillUsing !== null ? ($this->fillUsing)($raw, $request) : $raw;
     }
 
-    /** Из значения колонки в значение Wex-state формы. */
+    /** Из значения колонки в значение Compilers-state формы. */
     public function toForm(mixed $value): mixed
     {
         return $value ?? $this->default ?? '';
@@ -331,7 +331,7 @@ abstract class Field
         ], static fn ($v) => $v !== null);
     }
 
-    /** Конфигурация компонента Wex для JS страницы (Smart Select, Dropzone) или null. */
+    /** Конфигурация компонента Compilers для JS страницы (Smart Select, Dropzone) или null. */
     public function client(string $slug = ''): ?array
     {
         return null;

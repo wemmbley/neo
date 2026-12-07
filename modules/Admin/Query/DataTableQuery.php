@@ -11,7 +11,7 @@ use Neo\Network\ResourceAPI\OrmResourceRepository;
 use Neo\Network\ResourceAPI\ResourceQuery;
 
 /**
- * Мост между Wex DataTable и ядром ResourceAPI. Принимает тело запроса таблицы
+ * Мост между Compilers DataTable и ядром ResourceAPI. Принимает тело запроса таблицы
  * ({page, per_page, sort[], search, filters{match, items[]}}), переводит его в параметры ResourceQuery
  * и выполняет в процессе: без HTTP, токенов и лимитера API.
  *

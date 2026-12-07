@@ -13,9 +13,9 @@ use Neo\Security\RateLimiter\Limit;
 use Neo\Security\RateLimiter\RateLimiter;
 
 /**
- * Маркетинг → Аналитика: маркетинговая аналитика на трекере и вьюере Wex (wex-monitoring), из коробки со своим сервером.
+ * Маркетинг → Аналитика: маркетинговая аналитика на трекере и вьюере Compilers (wex-monitoring), из коробки со своим сервером.
  *
- * Сервер, которого Wex не поставляет, встроен сюда: публичный приём событий (CollectController, файлы NDJSON
+ * Сервер, которого Compilers не поставляет, встроен сюда: публичный приём событий (CollectController, файлы NDJSON
  * в app/Storage/Analytics) и выдача их странице админки (AnalyticsController). Подключение к сайту:
  *
  *     <script src="/Resources/JS/wex-monitoring-tracker.min.js" data-endpoint="/analytics/collect" data-site="my-site" defer></script>

@@ -19,19 +19,19 @@
                 </a>
             </div>
         </div>
-        <div class="half-container">
-            <div class="mt-15 ml-15 performance">
-                <nav class="menu tabs">
-                    <a href="#performance-swoole">Swoole</a>
-                    <a href="#performance-fpm">PHP-FPM</a>
-                </nav>
-                <div class="tabs-content">
-                    <ul>
-                        <li id="performance-swoole">
+        <template id="performance">
+            <div class="half-container">
+                <div class="mt-15 ml-15 performance">
+                    <nav class="menu tabs cursor-pointer" id="performance-switcher" style="user-select: none">
+                        <a w-on="click:setTab('swoole')">Swoole</a>
+                        <a w-on="click:setTab('fpm')">PHP-FPM</a>
+                    </nav>
+                    <div class="tabs-content">
+                        <div w-if="currentTab == 'swoole'">
                             <p style="font-size: 16px" class="mb-4 mt-2">
                                 Многопоточный режим через Swoole расширение.
                             </p>
-                            <table style="border-collapse: separate; border-spacing: 10px">
+                            <table class="pt-2" style="border-collapse: separate; border-spacing: 6px">
                                 <tr>
                                     <td>
                                         <p style="font-size: 16px">Neo</p>
@@ -78,12 +78,12 @@
                                     </td>
                                 </tr>
                             </table>
-                        </li>
-                        <li id="performance-fpm">
+                        </div>
+                        <div id="performance-fpm" w-if="currentTab == 'fpm'">
                             <p style="font-size: 16px" class="mb-4 mt-2">
                                 Однопоточный режим через PHP-FPM.
                             </p>
-                            <table style="border-collapse: separate; border-spacing: 10px">
+                            <table class="pt-2" style="border-collapse: separate; border-spacing: 6px">
                                 <tr>
                                     <td>
                                         <p style="font-size: 16px">Neo</p>
@@ -130,10 +130,21 @@
                                     </td>
                                 </tr>
                             </table>
-                        </li>
-                    </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>
+        </template>
     </div>
 </div>
+
+<script>
+    $('#performance')
+        .state({
+            currentTab: 'swoole',
+        })
+        .method('setTab', (state, id) => {
+            state.currentTab = id
+        })
+        .mount();
+</script>

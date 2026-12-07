@@ -9,7 +9,7 @@ use Closure;
 use Neo\Network\Http\Request;
 
 /**
- * Визуальный редактор. В колонке лежит JSON-документ Wex ({"root": {...}}), а не HTML:
+ * Визуальный редактор. В колонке лежит JSON-документ Compilers ({"root": {...}}), а не HTML:
  * страница записи и сайт выводят его директивой w-doc.
  */
 final class Wysiwyg extends Field

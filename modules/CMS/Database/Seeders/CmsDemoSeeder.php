@@ -31,7 +31,7 @@ final class CmsDemoSeeder extends Seeder
     /** @var list<array{0: string, 1: string}> заголовок, тема для текста */
     private const TOPICS = [
         ['Запуск нового блога на Neo', 'первых шагах проекта'], ['Как устроена система модулей', 'модульной архитектуре'],
-        ['Декларативные миграции без боли', 'работе со схемой базы данных'], ['Админка на Wex: быстро и без лишнего JavaScript', 'интерфейсе администратора'],
+        ['Декларативные миграции без боли', 'работе со схемой базы данных'], ['Админка на Compilers: быстро и без лишнего JavaScript', 'интерфейсе администратора'],
         ['Зачем нужны ревизии контента', 'истории изменений записей'], ['Приватные ссылки для предпросмотра', 'согласовании материалов'],
         ['SEO без плагинов', 'мета-тегах и карте сайта'], ['Многоязычный сайт за один вечер', 'переводах и языковых версиях'],
         ['Комментарии и защита от спама', 'модерации обсуждений'], ['Swoole: сервер, который не засыпает', 'долгоживущих процессах'],
@@ -176,7 +176,7 @@ final class CmsDemoSeeder extends Seeder
 
     private function en(int $i): string
     {
-        return ['Launching a new blog on Neo', 'How the module system works', 'Declarative migrations without pain', 'Admin on Wex: fast and light', 'Why content revisions matter', 'Private preview links'][$i];
+        return ['Launching a new blog on Neo', 'How the module system works', 'Declarative migrations without pain', 'Admin on Compilers: fast and light', 'Why content revisions matter', 'Private preview links'][$i];
     }
 
     /** @return array<string, mixed> */

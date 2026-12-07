@@ -59,7 +59,7 @@ return [
         \Modules\Admin\AdminServiceProvider::class,
         \Neo\Network\UDP\Server\Monitor\MonitorServiceProvider::class,
         \Modules\Payment\PaymentServiceProvider::class,
-        \Modules\CMS\CMSServiceProvider::class,
+//        \Modules\CMS\CMSServiceProvider::class,
 
         # Коммуникации: брокер → очередь → почта → уведомления → планировщик (порядок важен).
         \Neo\Network\Broker\BrokerServiceProvider::class,

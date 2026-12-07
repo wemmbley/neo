@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Modules\CMS;
 
 use Modules\Admin\AdminMenu;
+use Modules\Admin\Explorer\Explorer;
 use Modules\Admin\Registry;
 use Modules\CMS\Admin\CmsMenu;
 use Modules\CMS\Database\Seeders\CmsRolesSeeder;
+use Modules\CMS\Explorer\MediaProvider;
 use Modules\CMS\Models\Comment;
 use Modules\CMS\Models\Menu;
 use Modules\CMS\Models\Page;
@@ -61,6 +63,10 @@ class CMSServiceProvider extends ServiceProvider
         }
 
         # Тема: theme::Layout.Header, theme::Pages.About. Папка активной темы.
+        # Активная тема выбирается в «Внешний вид → Тема». Читается при запуске процесса: в долгоживущем сервере (Swoole)
+        # смена темы вступает в силу после его перезапуска.
+        config(['cms.theme.active' => \Modules\CMS\Services\Themes::selected()]);
+
         if (config('view.namespaces.theme') === null) {
             config(['view.namespaces.theme' => rtrim((string) config('cms.theme.path'), '/\\') . DIRECTORY_SEPARATOR . (string) config('cms.theme.active', 'Minimalism')]);
         }
@@ -103,6 +109,9 @@ class CMSServiceProvider extends ServiceProvider
         if ($custom !== '' && is_dir($custom)) {
             $registry->addSource($custom, (string) config('cms.resources.namespace', 'App\\Admin\\CMS\\Resources'));
         }
+
+        # Проводник медиабиблиотеки: /admin/explorer/media (универсальный проводник админки + провайдер CMS).
+        Explorer::register('media', MediaProvider::class);
 
         # Отсеки меню CMS добавляются после отсеков приложения.
         AdminMenu::extend(static fn (): array => CmsMenu::sections());

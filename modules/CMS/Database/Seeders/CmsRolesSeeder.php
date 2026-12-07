@@ -27,6 +27,8 @@ final class CmsRolesSeeder extends Seeder
         'page.blade',   // редактор Blade страницы: исполняет PHP на сервере, поэтому только admin и root
         'seo.edit',
         'comment.moderate',
+        'media.view',    // медиабиблиотека: просмотр (admin и root)
+        'media.manage',  // загрузка, папки, переименование, перенос, правка, удаление: только root
         'menu.manage',   // меню сайта: admin и root
         'settings.manage',   // настройки сайта и комментариев: admin и root
         'visitors.view',
@@ -56,10 +58,11 @@ final class CmsRolesSeeder extends Seeder
         }
     }
 
-    /** Права CMS для роли admin (все). Вызывается сидером ядра. @return list<string> */
+    /** Права CMS для роли admin (все, кроме media.manage). Вызывается сидером ядра. @return list<string> */
     public function adminPermissions(): array
     {
-        return self::PERMISSIONS;
+        # Всё, кроме управления медиабиблиотекой: admin только смотрит её, править и удалять файлы может root.
+        return array_values(array_diff(self::PERMISSIONS, ['media.manage']));
     }
 
     /**

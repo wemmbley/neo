@@ -9,7 +9,8 @@ use Neo\Network\Http\Facades\Route;
 # Подключена в app/Config/Http.php.
 #
 
-Route::get('/', fn () => view('Home'));
+# Главная: лента записей CMS (тема Minimalism, Blog/Index). Прежняя заглушка view('Home') осталась в src/UI/Views.
+Route::get('/', fn () => function_exists('cms_home') && config('cms.enabled', true) ? cms_home() : view('Home'));
 
 #
 # Маршрут API-документации. Можно отключить.

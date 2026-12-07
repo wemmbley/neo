@@ -171,10 +171,11 @@
 		const AdminTruncate = cell('<span class="inline-block max-w-xs truncate align-bottom" title="{{ value }}">{{ value }}</span>');
 
 		const AdminRowActions = $('<template><div class="flex items-center justify-end gap-3 text-[#8795a8]">'
-			+ '<a w-if="can.view" href="{{ base }}/{{ row[key] }}" title="' + tr(S, 'common', 'open') + '" class="hover:text-[#2d7ff9]"><i class="fa-regular fa-eye"></i></a>'
+			+ '<a w-if="can.view && !external" href="{{ base }}/{{ row[key] }}" title="' + tr(S, 'common', 'open') + '" class="hover:text-[#2d7ff9]"><i class="fa-regular fa-eye"></i></a>'
+			+ '<a w-if="can.view && external" href="{{ base }}/{{ row[key] }}" target="_blank" rel="noopener" title="' + tr(S, 'common', 'open') + '" class="hover:text-[#2d7ff9]"><i class="fa-regular fa-eye"></i></a>'
 			+ '<a w-if="can.update && !trashed" href="{{ base }}/{{ row[key] }}/edit" title="' + tr(S, 'common', 'edit') + '" class="hover:text-[#2d7ff9]"><i class="fa-solid fa-pen"></i></a>'
 			+ '<a w-if="can.delete" href="{{ base }}/{{ row[key] }}/delete" title="' + tr(S, 'common', 'delete') + '" class="hover:text-red-600"><i class="fa-solid fa-trash"></i></a>'
-			+ '</div></template>').state(() => ({ value: '', row: null, base: S.base, key: S.rowKey, can: S.can, trashed: S.trashed }));
+			+ '</div></template>').state(() => ({ value: '', row: null, base: S.base, key: S.rowKey, can: S.can, trashed: S.trashed, external: !!S.external }));
 
 		const table = createDataTable({
 			perPage: S.perPage,

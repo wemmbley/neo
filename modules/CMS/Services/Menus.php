@@ -37,6 +37,8 @@ final class Menus
         $positions = [];   // parent_key => следующая позиция
         $previous = -1;
         $now = date('Y-m-d H:i:s');
+        $seq = 0;
+        $titles = [];   // язык => порядковый номер пункта (обход сверху вниз) => название
 
         foreach ($rows as $row) {
             $title = trim((string) ($row['title'] ?? ''));
@@ -69,9 +71,22 @@ final class Menus
                 'updated_at' => $now,
             ])->save();
 
+            foreach (Locales::enabled() as $code) {
+                $translated = mb_substr(trim((string) ($row['title_' . $code] ?? '')), 0, 255);
+                $translated !== '' && $titles[$code][(string) $seq] = $translated;
+            }
+
+            $seq++;
             $stack[$depth] = (int) $item->getKey();
             array_splice($stack, $depth + 1);
             $previous = $depth;
+        }
+
+        # Названия пунктов на языках: одна запись перевода на меню и язык, ключ это номер пункта при обходе сверху вниз.
+        $translations = new Translations();
+
+        foreach (Locales::enabled() as $code) {
+            $translations->save($menu, $code, ['items' => $titles[$code] ?? []]);
         }
     }
 
@@ -83,8 +98,22 @@ final class Menus
     public function rows(Menu $menu): array
     {
         $out = [];
-        $this->walk($this->children($menu), 0, static function (MenuItem $item, int $depth) use (&$out): void {
-            $out[] = [
+        $seq = 0;
+        $translations = [];
+
+        foreach (Locales::enabled() as $code) {
+            $translations[$code] = (array) ((new Translations())->get($menu, $code)['items'] ?? []);
+        }
+
+        $this->walk($this->children($menu), 0, static function (MenuItem $item, int $depth) use (&$out, &$seq, $translations): void {
+            $titles = [];
+
+            foreach ($translations as $code => $map) {
+                $titles['title_' . $code] = (string) ($map[(string) $seq] ?? '');
+            }
+
+            $seq++;
+            $out[] = $titles + [
                 'type' => $item->type, 'title' => $item->title, 'ref' => (string) $item->ref, 'url' => (string) $item->url,
                 'target' => $item->target, 'depth' => $depth, 'css_classes' => (string) $item->cssClasses,
                 'icon' => (string) $item->icon, 'visibility' => $item->visibility,
@@ -100,7 +129,7 @@ final class Menus
      *
      * @return list<array{title: string, url: string, target: string, classes: string, icon: string, active: bool, children: list<array<string, mixed>>}>
      */
-    public function tree(string $slug, bool $authenticated = false, ?string $currentPath = null): array
+    public function tree(string $slug, bool $authenticated = false, ?string $currentPath = null, ?string $locale = null): array
     {
         try {
             $menu = Menu::query()->where('slug', $slug)->first();
@@ -114,8 +143,21 @@ final class Menus
 
         $byParent = $this->children($menu);
         $current = $currentPath === null ? null : '/' . trim($currentPath, '/');
+        $locale ??= Locales::default();
+        $titles = $locale === Locales::default() ? [] : (array) ((new Translations())->get($menu, $locale)['items'] ?? []);
 
-        $build = function (int $parent) use (&$build, $byParent, $authenticated, $current): array {
+        # Номера пунктов совпадают с обходом при сохранении (сверху вниз, вглубь), поэтому нумеруем и скрытые.
+        $numbers = [];
+        $n = 0;
+        $number = function (int $parent) use (&$number, $byParent, &$numbers, &$n): void {
+            foreach ($byParent[$parent] ?? [] as $item) {
+                $numbers[(int) $item->getKey()] = $n++;
+                $number((int) $item->getKey());
+            }
+        };
+        $number(0);
+
+        $build = function (int $parent) use (&$build, $byParent, $authenticated, $current, $titles, $numbers): array {
             $out = [];
 
             foreach ($byParent[$parent] ?? [] as $item) {
@@ -133,7 +175,7 @@ final class Menus
                 $active = $current !== null && ($url === $current || ($url !== '/' && str_starts_with($current, rtrim($url, '/') . '/')));
 
                 $out[] = [
-                    'title' => $item->title,
+                    'title' => (string) ($titles[(string) ($numbers[(int) $item->getKey()] ?? -1)] ?? '') ?: $item->title,
                     'url' => $url,
                     'target' => $item->target,
                     'classes' => (string) $item->cssClasses,
@@ -171,6 +213,13 @@ final class Menus
         if ($entity instanceof Model) {
             if (($entity instanceof Page || $entity instanceof Post) && !$entity->isVisible()) {
                 return null;
+            }
+
+            if ($entity instanceof Term) {
+                # У рубрик и меток адреса нет в таблице пермалинков: /category/{slug} и /tag/{slug}.
+                $isTag = (int) $entity->taxonomyId === (int) Taxonomy::ensure(Taxonomy::TAG)->getKey();
+
+                return '/' . ($isTag ? 'tag' : 'category') . '/' . $entity->slug;
             }
 
             $permalink = (new PermalinkManager())->current($entity);

@@ -25,5 +25,8 @@ class DatabaseSeeder extends Seeder
         $user->assignRole('root');
 
         User::factory(10)->create();
+
+        # Базовое содержимое сайта: рубрики, метки, 25 записей с комментариями, страница «О нас», главное меню.
+        class_exists(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class) && kernel(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class)->run();
     }
 }

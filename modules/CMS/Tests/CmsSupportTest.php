@@ -9,6 +9,8 @@ use Modules\CMS\Services\PermalinkManager;
 use Modules\CMS\Services\Revisions;
 use Modules\CMS\Services\Themes;
 use Modules\CMS\Support\DocRenderer;
+use Modules\CMS\Support\FileNames;
+use Modules\CMS\Support\Flags;
 use Modules\CMS\Support\PageContext;
 use Modules\CMS\Support\SeoScorer;
 use Modules\CMS\Support\Slugger;
@@ -148,4 +150,42 @@ test('Comments::initialStatus: модерация по настройкам', fu
 
 test('Comment: набор статусов', function () {
     expect(Comment::STATUSES)->toBe(['pending', 'approved', 'rejected', 'spam', 'trash']);
+});
+
+test('FileNames: имена файлов и папок, запрещённые расширения', function () {
+    expect(FileNames::fileError('photo.jpg'))->toBe(null);
+    expect(FileNames::fileError('my file (1).PNG'))->toBe(null);
+    expect(FileNames::fileError(''))->toBe('empty');
+    expect(FileNames::fileError(str_repeat('a', 151)))->toBe('long');
+    expect(FileNames::fileError('a/b.jpg'))->toBe('chars');
+    expect(FileNames::fileError('a\\b.jpg'))->toBe('chars');
+    expect(FileNames::fileError('a:b.jpg'))->toBe('chars');
+    expect(FileNames::fileError('.htaccess'))->toBe('dot');
+    expect(FileNames::fileError('name.'))->toBe('dot');
+    expect(FileNames::fileError('shell.php'))->toBe('denied');
+    expect(FileNames::fileError('shell.PHP'))->toBe('denied');
+    expect(FileNames::fileError('shell.php.jpg'))->toBe('denied');
+    expect(FileNames::fileError('setup.exe'))->toBe('denied');
+    expect(FileNames::folderError('Фото 2026'))->toBe(null);
+    expect(FileNames::folderError('a/b'))->toBe('chars');
+    expect(FileNames::folderError('..'))->toBe('dot');
+    expect(FileNames::split('archive.tar.gz'))->toBe(['archive.tar', 'gz']);
+    expect(FileNames::split('README'))->toBe(['README', '']);
+    expect(FileNames::split('.env'))->toBe(['.env', '']);
+});
+
+test('Flags: svg флага, неизвестный код даёт плашку с кодом, подпись экранируется', function () {
+    expect(Flags::has('ua'))->toBeTrue();
+    expect(Flags::has('xx'))->toBeFalse();
+    expect(Flags::svg('ua', 'h-3', 'Українська'))->toContain('<svg', 'aria-label="Українська"', '#0057b7');
+    expect(Flags::svg('xx'))->toContain('>XX</text>');
+    expect(Flags::svg('ua', 'a', '"><script>'))->not->toContain('<script>');
+});
+
+test('Revisions::diff: массивы (документ редактора) сравниваются без ошибок и не копируются в ревизию', function () {
+    $doc = ['root' => ['children' => [['type' => 'text', 'text' => 'a']]]];
+    $other = ['root' => ['children' => [['type' => 'text', 'text' => 'b']]]];
+
+    expect(Revisions::diff(['d' => $doc], ['d' => $doc], ['d']))->toBe([]);
+    expect(Revisions::diff(['d' => $doc], ['d' => $other], ['d']))->toBe(['d' => ['old' => null, 'new' => null]]);
 });

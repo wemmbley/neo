@@ -14,9 +14,43 @@ return [
     'enabled' => env('CMS_ENABLED', true),
 
     #
-    # Язык мастер-контента: атрибут lang страниц. Остальные языки появятся с итерацией «Локализация».
+    # Язык мастер-контента по умолчанию (меняется в админке: «Система → Языки сайта»).
     #
     'default_locale' => 'ru',
+
+    #
+    # Языки, которые можно включить в админке («Система → Языки сайта»). Код (ISO 639-1) => name: название языка на нём самом,
+    # flag: код флага (см. Support/Flags; незнакомый код рисуется серой плашкой), lang: папка переводов интерфейса
+    # (Lang/Ua для украинского), og: значение og:locale. Свой язык добавляется одной строкой.
+    #
+    'locales' => [
+        'catalog' => [
+            'ru' => ['name' => 'Русский', 'flag' => 'ru', 'lang' => 'ru', 'og' => 'ru_RU'],
+            'en' => ['name' => 'English', 'flag' => 'gb', 'lang' => 'en', 'og' => 'en_US'],
+            'uk' => ['name' => 'Українська', 'flag' => 'ua', 'lang' => 'ua', 'og' => 'uk_UA'],
+            'de' => ['name' => 'Deutsch', 'flag' => 'de', 'lang' => 'en', 'og' => 'de_DE'],
+            'fr' => ['name' => 'Français', 'flag' => 'fr', 'lang' => 'en', 'og' => 'fr_FR'],
+            'es' => ['name' => 'Español', 'flag' => 'es', 'lang' => 'en', 'og' => 'es_ES'],
+            'it' => ['name' => 'Italiano', 'flag' => 'it', 'lang' => 'en', 'og' => 'it_IT'],
+            'pl' => ['name' => 'Polski', 'flag' => 'pl', 'lang' => 'en', 'og' => 'pl_PL'],
+            'pt' => ['name' => 'Português', 'flag' => 'pt', 'lang' => 'en', 'og' => 'pt_PT'],
+            'tr' => ['name' => 'Türkçe', 'flag' => 'tr', 'lang' => 'en', 'og' => 'tr_TR'],
+            'kk' => ['name' => 'Қазақша', 'flag' => 'kz', 'lang' => 'ru', 'og' => 'kk_KZ'],
+            'ro' => ['name' => 'Română', 'flag' => 'ro', 'lang' => 'en', 'og' => 'ro_RO'],
+            'nl' => ['name' => 'Nederlands', 'flag' => 'nl', 'lang' => 'en', 'og' => 'nl_NL'],
+            'cs' => ['name' => 'Čeština', 'flag' => 'cz', 'lang' => 'en', 'og' => 'cs_CZ'],
+            'bg' => ['name' => 'Български', 'flag' => 'bg', 'lang' => 'ru', 'og' => 'bg_BG'],
+        ],
+    ],
+
+    #
+    # Витрина сайта. home: CMS сама выводит главную (список записей темы) вместо заглушки фреймворка;
+    # false оставляет маршрут «/» приложению. per_page: записей на страницу списка (главная, рубрики, метки).
+    #
+    'front' => [
+        'home' => true,
+        'per_page' => 10,
+    ],
 
     #
     # Тема сайта: папка src/UI/Themes/{active}. В ней Layout (хедер, футер и другие блоки), Pages (Blade страниц),
@@ -79,7 +113,7 @@ BLADE,
         'blade_permission' => 'page.blade',
 
         # Адреса в корне сайта, которые страница занять не может (служебные и маршруты модулей).
-        'reserved' => ['admin', 'api', 'post', 'preview', 'category', 'tag', 'login', 'logout', 'register', 'resources', 'storage', 'docs'],
+        'reserved' => ['admin', 'api', 'post', 'preview', 'category', 'tag', 'login', 'logout', 'register', 'resources', 'storage', 'docs', 'cms', 'sitemap', 'robots'],
 
         # Содержимое нового Blade-файла страницы. Хедер и футер подключаются автоматически: так тема отвечает за общую разметку,
         # а страница только за свою часть. В файле доступен $page со всеми полями ресурса ($page->title и т.д.).
@@ -98,12 +132,36 @@ BLADE,
     # Значения настроек по умолчанию (то, что сохранили в админке, перекрывает их). Читаются через cms_setting('группа.ключ').
     #
     'settings' => [
+        # Тема: active = папка в src/UI/Themes; меняется в «Внешний вид → Тема».
+        'theme' => [
+            'active' => env('CMS_THEME', 'Minimalism'),
+        ],
         'site' => [
             'site_name' => null,   // null: берётся app.name
             'tagline' => '',
             'description' => '',
             'contact_email' => '',
             'footer_text' => '',
+        ],
+        # Языки: default = язык самой сущности; enabled = на какие языки появляются вкладки переводов и адреса /en/...;
+        # hide_untranslated: непереведённая страница на другом языке отдаёт 404 (поисковик не видит дубли).
+        'locales' => [
+            'default' => 'ru',
+            'enabled' => ['en', 'uk'],
+            'hide_untranslated' => true,
+        ],
+        # SEO сайта: sitemap.xml, robots.txt, Open Graph и Schema.org.
+        'seo' => [
+            'noindex_site' => false,         // закрыть весь сайт от индексации (robots.txt и мета robots)
+            'robots_extra' => '',            // свои строки robots.txt (после служебных)
+            'default_og_image' => '',        // изображение для соцсетей, если у страницы своего нет
+            'twitter_site' => '',            // @аккаунт для twitter:site
+            'org_name' => '',                // Schema.org Organization: название (пусто: название сайта)
+            'org_logo' => '',                // адрес логотипа
+            'org_same_as' => '',             // профили в соцсетях, по одному в строке
+            'sitemap_posts' => true,
+            'sitemap_pages' => true,
+            'sitemap_terms' => true,
         ],
         'comments' => [
             'moderate_all' => true,               // все комментарии сначала на модерацию
@@ -123,6 +181,11 @@ BLADE,
     #
     'menus' => [
         'resources' => [],
+    ],
+
+    # Аналитика сайта (трекер Wex, плагин «Аналитика» админки): enabled=false отключает подключение трекера в теме.
+    'tracking' => [
+        'enabled' => true,
     ],
 
     #

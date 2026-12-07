@@ -8,6 +8,7 @@ use Modules\CMS\Models\Page;
 use Modules\CMS\Models\Post;
 use Modules\CMS\Services\PagePresenter;
 use Modules\CMS\Services\PreviewLinks;
+use Modules\CMS\Services\ContentHealer;
 use Modules\CMS\Services\Themes;
 use Neo\Network\Http\Request;
 
@@ -53,7 +54,11 @@ final class ContentAdminController
         $this->user($request, 'page.read', 'page.update', 'seo.edit');
         $page = Page::query()->withoutTrashed()->where('id', (int) $id)->first();
 
-        abort_if(!$page instanceof Page || !Themes::exists($page->template), 404);
+        abort_if(!$page instanceof Page, 404);
+
+        ContentHealer::heal($page);   # нет файла шаблона или адреса: достраиваем, предпросмотр от них не зависит
+
+        abort_if(!Themes::exists($page->template), 404);
 
         return response(
             (string) view(Themes::viewName($page->template), $this->pages->data($page, true)),

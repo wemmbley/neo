@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Modules\CMS\Services\Locales;
 use Modules\CMS\Services\Menus;
 use Modules\CMS\Services\Settings;
 
@@ -32,6 +33,35 @@ if (!function_exists('cms_menu')) {
         } catch (\Throwable) {
         }
 
-        return (new Menus())->tree($slug, $user !== null, request()->path());
+        $tree = (new Menus())->tree($slug, $user !== null, '/' . trim(Locales::split(request()->path())[1], '/'), Locales::current());
+        $prefix = Locales::prefix();
+
+        if ($prefix === '') {
+            return $tree;
+        }
+
+        # На языке перевода внутренние адреса получают его префикс; внешние (http://, mailto:) остаются как есть.
+        $localize = static function (array $items) use (&$localize, $prefix): array {
+            foreach ($items as &$item) {
+                str_starts_with((string) $item['url'], '/') && !str_starts_with((string) $item['url'], '//')
+                    && $item['url'] = $item['url'] === '/' ? $prefix : $prefix . $item['url'];
+                $item['children'] = $localize($item['children']);
+            }
+
+            return $items;
+        };
+
+        return $localize($tree);
+    }
+}
+
+if (!function_exists('cms_home')) {
+    /**
+     * Главная сайта: лента записей по 10 с пагинацией. Для маршрута приложения: Route::get('/', fn () => cms_home()).
+     * Если CMS выключена, отдаёт 404.
+     */
+    function cms_home(): mixed
+    {
+        return kernel(\Modules\CMS\Http\PublicController::class)->home(request());
     }
 }

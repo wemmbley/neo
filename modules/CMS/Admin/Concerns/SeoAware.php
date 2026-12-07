@@ -36,7 +36,8 @@ trait SeoAware
         $store = new SeoMetaStore();
         $load = static fn (string $field): \Closure => static fn (Model $record): string => $store->load($record)[$field];
         $save = fn (string $field): \Closure => function (Model $record, mixed $value) use ($field): void {
-            $this->seoBuffer[$field] = (string) $value;
+            # Select отдаёт список выбранных значений: для одиночных полей берём первое (иначе в колонку попадало «Array»).
+            $this->seoBuffer[$field] = trim((string) (is_array($value) ? ($value[0] ?? '') : $value));
         };
 
         return Tab::make('cms::cms.seo.tab', [

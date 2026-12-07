@@ -57,6 +57,16 @@ class PostResource extends ContentResource
         return 'posts';
     }
 
+    /** @return array<string, array{type: string, label: string, max?: int}> */
+    protected function translatable(): array
+    {
+        return [
+            'title' => ['type' => 'text', 'label' => 'cms::cms.post.title'],
+            'excerpt' => ['type' => 'textarea', 'label' => 'cms::cms.post.excerpt', 'max' => 500],
+            'description' => ['type' => 'wysiwyg', 'label' => 'cms::cms.post.description'],
+        ];
+    }
+
     protected function words(?Model $record): int
     {
         return DocRenderer::wordCount($record?->getAttribute('description'));
@@ -69,6 +79,7 @@ class PostResource extends ContentResource
                 ID::make()->sortable(),
                 Text::make('cms::cms.post.title', 'title')->hideFromForm(),
                 $this->seoTab(),
+                ...$this->translationTabs(true),
             ];
         }
 
@@ -108,6 +119,8 @@ class PostResource extends ContentResource
             ...$tabs,
 
             $this->seoTab('title', 'excerpt', '/' . self::PREFIX . '/', $record === null ? null : ($record->getFirstMediaUrl('cover') ?: null)),
+
+            ...$this->translationTabs(),
 
             Tab::make('cms::cms.post.tab_preview', [
                 DocPreview::make('cms::cms.post.tab_preview', 'preview')->fields('title', 'description'),

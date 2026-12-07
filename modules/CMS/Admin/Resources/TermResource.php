@@ -14,6 +14,7 @@ use Modules\Admin\Fields\Textarea;
 use Modules\Admin\Resource;
 use Modules\Admin\ResourceRequest;
 use Modules\CMS\Admin\Concerns\SeoAware;
+use Modules\CMS\Admin\Concerns\Translatable;
 use Modules\CMS\Admin\Fields\ActionButtons;
 use Modules\CMS\Admin\Fields\Permalink;
 use Modules\CMS\Models\Taxonomy;
@@ -32,6 +33,7 @@ use Neo\Network\Http\Request;
 abstract class TermResource extends Resource
 {
     use SeoAware;
+    use Translatable;
 
     public static ?string $model = Term::class;
 
@@ -40,6 +42,14 @@ abstract class TermResource extends Resource
 
     /** Префикс адреса: /category/{slug}, /tag/{slug}. */
     abstract protected static function prefix(): string;
+
+    public static bool $openOnSite = true;
+
+    /** «Просмотр»: страница рубрики или метки на сайте (/category/slug, /tag/slug). */
+    public function siteUrl(Model $record): ?string
+    {
+        return '/' . static::prefix() . '/' . $record->getAttribute('slug');
+    }
 
     /** Только термины своей таксономии. */
     public static function query(bool $trashed = false): Builder
@@ -72,6 +82,7 @@ abstract class TermResource extends Resource
 
             Tab::make('cms::cms.post.tab_edit', $content),
             $this->seoTab('name', 'description', '/' . static::prefix() . '/', $record === null ? null : ($record->getFirstMediaUrl('image') ?: null)),
+            ...$this->translationTabs(),
 
             Aside::make('admin::ui.common.save', [
                 ActionButtons::make('', 'term_actions')->buttons($this->formActions($record, $record === null ? 'create' : 'edit')),
@@ -79,6 +90,15 @@ abstract class TermResource extends Resource
             Aside::make('cms::cms.term.image', [
                 Image::make('', 'image')->media('image', 'thumb')->maxKb(4096),
             ]),
+        ];
+    }
+
+    /** Переводимые поля рубрики и метки: название и описание. */
+    protected function translatable(): array
+    {
+        return [
+            'name' => ['type' => 'text', 'label' => 'cms::cms.term.name'],
+            'description' => ['type' => 'textarea', 'label' => 'cms::cms.term.description', 'max' => 2000],
         ];
     }
 
@@ -103,6 +123,7 @@ abstract class TermResource extends Resource
     public function filling(Request $request, ?Model $record, array $assign): array
     {
         $this->seoBuffer = [];
+        $this->resetTranslations();
 
         if ($assign === []) {
             return $assign;
@@ -128,6 +149,7 @@ abstract class TermResource extends Resource
     {
         (new PermalinkManager())->assign($model, static::prefix(), (string) $model->getAttribute('slug'));
         $this->flushSeo($model);
+        $this->flushTranslations($model);
 
         return null;
     }

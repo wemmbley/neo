@@ -131,15 +131,19 @@ final class PluginManager
     public static function menuSections(Admin $admin): array
     {
         $path = '/' . trim($admin->request->path(), '/');
-        $grouped = ['queues' => [], 'monitoring' => []];
+        $grouped = ['analytics' => [], 'queues' => [], 'monitoring' => []];
 
         foreach (self::all() as $plugin) {
             if (!$plugin->can($admin)) {
                 continue;
             }
 
-            # Раньше у аналитики был свой отсек «Маркетинг»: теперь она, как и всё остальное, в «Мониторинге».
-            $key = $plugin->section() === 'queues' ? 'queues' : 'monitoring';
+            # Аналитика отдельная вкладка главного меню; очереди вложены в «Мониторинг»; остальное в «Мониторинге».
+            $key = match ($plugin->section()) {
+                'marketing' => 'analytics',
+                'queues' => 'queues',
+                default => 'monitoring',
+            };
 
             foreach ($plugin->menu($admin, $path) as $node) {
                 $node['pos'] ??= $plugin->order();
@@ -147,24 +151,28 @@ final class PluginManager
             }
         }
 
-        $groups = [];
+        $group = static fn (string $title, string $icon, array $items, int $pos): array => [
+            'type' => 'group', 'title' => (string) __($title), 'icon' => '<i class="' . $icon . '"></i>',
+            'active' => in_array(true, array_column($items, 'active'), true),
+            'badged' => false, 'dot' => null, 'slot' => null, 'pos' => $pos, 'items' => $items,
+        ];
 
-        foreach ([
-            'queues' => ['monitor::plugins.sections.queues', 'fa-solid fa-layer-group', 10],
-            'monitoring' => ['monitor::plugins.sections.monitoring', 'fa-solid fa-chart-line', 20],
-        ] as $key => [$title, $icon, $pos]) {
-            if ($grouped[$key] === []) {
-                continue;
-            }
+        $sections = [];
 
-            $groups[] = [
-                'type' => 'group', 'title' => (string) __($title), 'icon' => '<i class="' . $icon . '"></i>',
-                'active' => in_array(true, array_column($grouped[$key], 'active'), true),
-                'badged' => false, 'dot' => null, 'slot' => 'system.' . $key, 'pos' => $pos, 'items' => $grouped[$key],
-            ];
+        # Аналитика: своя вкладка главного меню (после «Внешнего вида», до «Мониторинга»).
+        if ($grouped['analytics'] !== []) {
+            $sections[27] = ['title' => null, 'items' => [$group('monitor::plugins.sections.analytics', 'fa-solid fa-chart-pie', $grouped['analytics'], 50)]];
         }
 
-        return $groups === [] ? [] : [100 => ['title' => null, 'items' => [AdminMenu::systemGroup($groups)]]];
+        # Мониторинг: вкладка главного меню перед «Система»; очереди вложены внутрь отдельным списком.
+        $monitoring = $grouped['monitoring'];
+        $grouped['queues'] !== [] && $monitoring[] = $group('monitor::plugins.sections.queues', 'fa-solid fa-layer-group', $grouped['queues'], 100);
+
+        if ($monitoring !== []) {
+            $sections[90] = ['title' => null, 'items' => [$group('monitor::plugins.sections.monitoring', 'fa-solid fa-chart-line', $monitoring, 50)]];
+        }
+
+        return $sections;
     }
 
     /** Для тестов и admin:flush. */

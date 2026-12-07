@@ -195,6 +195,9 @@ final class Select extends Field
     /** Значение колонки -> [{id, label}] для компонента. */
     public function toForm(mixed $value): mixed
     {
+        # Значение по умолчанию (->default('draft')) подставляется в пустую форму создания.
+        $value ??= $this->default;
+
         $ids = $this->multiple
             ? (is_string($value) ? (array) json_decode($value, true) : (array) $value)
             : ($value === null || $value === '' ? [] : [$value]);

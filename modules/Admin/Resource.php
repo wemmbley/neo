@@ -52,6 +52,9 @@ abstract class Resource
      */
     public static bool $single = false;
 
+    /** true: «просмотр» записи в таблице открывает её страницу на сайте в новой вкладке (siteUrl()), а не карточку админки. */
+    public static bool $openOnSite = false;
+
     public static ?int $perPage = null;
 
     /** @return list<Field|Group> */
@@ -330,6 +333,12 @@ abstract class Resource
      *
      * @return array<string, mixed>
      */
+    /** Адрес записи на сайте для «просмотра» при $openOnSite; null: открыть обычную карточку админки. */
+    public function siteUrl(Model $record): ?string
+    {
+        return null;
+    }
+
     public function values(Model $record): array
     {
         $meta = static::metadata();

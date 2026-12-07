@@ -270,6 +270,7 @@ final class AdminController
             'actions' => $actions,
             'lang' => $admin->jsLang(),
             'trashed' => $trashed,
+            'external' => $class::$openOnSite,
             'can' => [
                 'create' => $admin->can('create', $class), 'update' => $admin->can('update', $class),
                 'delete' => $admin->can('delete', $class), 'view' => $admin->can('view', $class),
@@ -429,6 +430,10 @@ final class AdminController
 
         if ($class::$single) {
             return redirect($admin->url($resource . '/' . $record->getKey() . '/edit'));
+        }
+
+        if ($class::$openOnSite && ($siteUrl = $res->siteUrl($record)) !== null) {
+            return redirect($siteUrl);
         }
 
         $rr = new ResourceRequest($request, $record, 'show');
@@ -1091,7 +1096,7 @@ final class AdminController
         foreach ($items as $item) {
             if ($item instanceof Group) {
                 $children = $this->prune($item->children());
-                $children !== [] && $out[] = $item::make($item->title, $children);
+                $children !== [] && $out[] = $item->withChildren($children);
             } elseif ($item instanceof Field && $item->onForm) {
                 $out[] = $item;
             }
@@ -1139,7 +1144,7 @@ final class AdminController
                     $sets[$set] = $i;
                 }
 
-                $list[] = ['title' => $tab->title, 'index' => $i, 'errors' => $bad, 'content' => $this->renderFields($tab->children(), $tags, $sets, $errors)];
+                $list[] = ['title' => $tab->title, 'icon' => $tab->icon, 'row' => $tab->row, 'index' => $i, 'errors' => $bad, 'content' => $this->renderFields($tab->children(), $tags, $sets, $errors)];
             }
 
             $html .= view('admin::Partials.Tabs', ['tabs' => $list, 'set' => $set]);

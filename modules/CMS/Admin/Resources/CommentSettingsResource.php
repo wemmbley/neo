@@ -32,7 +32,7 @@ class CommentSettingsResource extends SettingsResource
                 Boolean::make('cms::cms.comment.moderate_first', 'moderate_first')->switch()->help('cms::cms.comment.moderate_first_help'),
             ]),
             Panel::make('cms::cms.comment.settings_where', [
-                Boolean::make('cms::cms.comment.posts_enabled', 'posts_enabled')->switch(),
+                Boolean::make('cms::cms.comment.posts_enabled', 'posts_enabled')->switch()->default(true),
                 Boolean::make('cms::cms.comment.pages_enabled', 'pages_enabled')->switch(),
             ]),
             Panel::make('cms::cms.comment.settings_protection', [

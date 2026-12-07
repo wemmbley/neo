@@ -18,6 +18,40 @@ final class Themes
     /** Максимальный размер Blade-файла страницы, байт. */
     public const MAX_BYTES = 1_048_576;
 
+    /**
+     * Установленные темы: папки в src/UI/Themes, имя с заглавной буквы.
+     *
+     * @return list<string>
+     */
+    public static function installed(): array
+    {
+        $out = [];
+
+        foreach (glob(rtrim((string) config('cms.theme.path'), '/\\') . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [] as $dir) {
+            $name = basename($dir);
+            preg_match('/^[A-Z][A-Za-z0-9_-]*$/', $name) === 1 && $out[] = $name;
+        }
+
+        sort($out);
+
+        return $out;
+    }
+
+    /** Тема, выбранная в «Внешний вид → Тема»; если её папки нет, тема из config (по умолчанию Minimalism). Вызывается при загрузке модуля. */
+    public static function selected(): string
+    {
+        $chosen = (string) Settings::get('theme.active', '');
+        $installed = self::installed();
+
+        if ($chosen !== '' && in_array($chosen, $installed, true)) {
+            return $chosen;
+        }
+
+        $fallback = (string) config('cms.theme.active', 'Minimalism');
+
+        return in_array($fallback, $installed, true) || $installed === [] ? $fallback : $installed[0];
+    }
+
     public static function active(): string
     {
         return (string) config('cms.theme.active', 'Minimalism');
@@ -116,6 +150,20 @@ final class Themes
         return is_file(self::postFile())
             ? 'theme::' . trim((string) config('cms.post.directory', 'Blog'), '/\\') . '.' . trim((string) config('cms.post.template', 'Post'), '/\\')
             : 'cms::Post';
+    }
+
+    /** view ленты записей (главная, архивы): theme::Blog.Index, если файл есть в теме, иначе встроенный cms::Index. */
+    public static function indexView(): string
+    {
+        $dir = trim((string) config('cms.post.directory', 'Blog'), '/\\');
+
+        return is_file(self::postDir() . DIRECTORY_SEPARATOR . 'Index.blade.php') ? 'theme::' . $dir . '.Index' : 'cms::Index';
+    }
+
+    /** view страницы 404: theme::Layout.NotFound или встроенный cms::NotFound. */
+    public static function notFoundView(): string
+    {
+        return is_file(self::path() . DIRECTORY_SEPARATOR . 'Layout' . DIRECTORY_SEPARATOR . 'NotFound.blade.php') ? 'theme::Layout.NotFound' : 'cms::NotFound';
     }
 
     /** Записывает файл атомарно (временный файл и rename) и сбрасывает кэш скомпилированных шаблонов. */

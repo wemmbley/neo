@@ -13,6 +13,7 @@ use Modules\Admin\Resource;
 use Modules\Admin\ResourceRequest;
 use Modules\CMS\Models\Menu;
 use Modules\CMS\Models\MenuItem;
+use Modules\CMS\Services\Locales;
 use Modules\CMS\Services\Menus;
 use Neo\Information\Persistence\ORM\Model;
 use Neo\Network\Http\Request;
@@ -45,9 +46,16 @@ class MenuResource extends Resource
             $visibility[$mode] = (string) __('cms::cms.menu.visibility.' . $mode);
         }
 
+        $titles = [];
+
+        foreach (Locales::enabled() as $code) {
+            $titles[] = Text::make((string) __('cms::cms.menu.title_in', ['lang' => Locales::name($code)]), 'title_' . $code)->rules('nullable', 'string', 'max:255');
+        }
+
         $items = Repeater::make('cms::cms.menu.items', 'items')->fields([
             Choice::make('cms::cms.menu.type_label', 'type')->options($types)->default('internal'),
             Text::make('cms::cms.menu.title', 'title')->rules('required', 'string', 'max:255'),
+            ...$titles,
             Choice::make('cms::cms.menu.ref', 'ref')->options($menus->refOptions())->help('cms::cms.menu.ref_help'),
             Text::make('URL', 'url')->rules('nullable', 'string', 'max:500')->help('cms::cms.menu.url_help'),
             Choice::make('cms::cms.menu.target_label', 'target')->options($targets)->default('_self'),

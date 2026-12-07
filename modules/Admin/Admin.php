@@ -189,7 +189,7 @@ final class Admin
         $viewer = null;
 
         try {
-            $viewer = request()->user((string) config('admin.guard', 'web'));
+            $viewer = request()->user((config('admin.guard') ?: null));
         } catch (\Throwable) {
         }
 

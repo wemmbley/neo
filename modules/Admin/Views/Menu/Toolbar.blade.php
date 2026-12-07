@@ -9,6 +9,17 @@
             {{ $admin->title() }}
         </a>
 
+        @if($bar['site'] || $bar['links'] || $bar['add'])
+            <span class="mx-1 h-5 w-px bg-white/15"></span>
+        @endif
+
+        @if($bar['site'])
+            <a href="{{ $bar['site']['url'] }}" @if($bar['site']['target']) target="{{ $bar['site']['target'] }}" rel="noopener" @endif class="admin-tb-link">
+                @if($bar['site']['icon'])<i class="{{ $bar['site']['icon'] }} text-xs"></i>@endif
+                {{ $bar['site']['label'] }}
+            </a>
+        @endif
+
         @if($bar['add'])
             <details class="admin-tb-add relative">
                 <summary class="admin-tb-link cursor-pointer list-none">
@@ -23,17 +34,6 @@
                     @endforeach
                 </div>
             </details>
-        @endif
-
-        @if($bar['site'] || $bar['links'] || $bar['add'])
-            <span class="mx-1 h-5 w-px bg-white/15"></span>
-        @endif
-
-        @if($bar['site'])
-            <a href="{{ $bar['site']['url'] }}" @if($bar['site']['target']) target="{{ $bar['site']['target'] }}" rel="noopener" @endif class="admin-tb-link">
-                @if($bar['site']['icon'])<i class="{{ $bar['site']['icon'] }} text-xs"></i>@endif
-                {{ $bar['site']['label'] }}
-            </a>
         @endif
 
         @foreach($bar['links'] as $link)

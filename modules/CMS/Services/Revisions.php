@@ -100,8 +100,11 @@ final class Revisions
             $before = $old[$field] ?? null;
             $after = $new[$field] ?? null;
 
-            if ((string) $before !== (string) $after) {
-                $out[$field] = ['old' => $before, 'new' => $after];
+            $norm = static fn (mixed $v): string => is_scalar($v) || $v === null ? (string) $v : (string) json_encode($v, JSON_UNESCAPED_UNICODE);
+
+            if ($norm($before) !== $norm($after)) {
+                # Документы (массивы) в ревизию целиком не копируем: хватит факта «изменено».
+                $out[$field] = is_array($before) || is_array($after) ? ['old' => null, 'new' => null] : ['old' => $before, 'new' => $after];
             }
         }
 

@@ -2,7 +2,7 @@
      data-host="{{ $field->host }}" data-ph-title="{{ __('cms::cms.seo.placeholder_title') }}" data-ph-desc="{{ __('cms::cms.seo.placeholder_desc') }}">
     <div class="mb-3 text-xs font-medium uppercase tracking-wide text-[#8795a8]">{{ __('cms::cms.seo.og_card') }}</div>
     <div class="max-w-[500px] overflow-hidden rounded-md border border-[#d5dbe5] bg-white">
-        <div class="flex aspect-[1.91/1] items-center justify-center bg-[#eef1f6] text-[#a7b2c2]">
+        <div class="flex aspect-[1.91/1] items-center justify-center bg-[#eef1f6] text-[#a7b2c2]" data-og-img>
             @if($field->image)
                 <img src="{{ $field->image }}" alt="" class="h-full w-full object-cover">
             @else

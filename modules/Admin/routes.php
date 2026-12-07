@@ -6,6 +6,7 @@ use Neo\Network\Http\Facades\Route;
 use Neo\Network\Http\Request;
 use Modules\Admin\Http\AdminController;
 use Modules\Admin\Http\AuthController;
+use Modules\Admin\Http\ExplorerController;
 use Modules\Admin\Http\Middleware\AdminAccess;
 use Modules\Admin\Plugins\PluginManager;
 
@@ -25,12 +26,15 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
             Route::get('/', fn () => redirect('/' . trim((string) config('admin.url', 'admin'), '/') . '/dashboard'))->name('home');
             Route::get('/dashboard', [AdminController::class, 'dashboard'])->name('dashboard');
             Route::get('/dashboard/widgets', [AdminController::class, 'widgets'])->name('dashboard.widgets');
-            Route::post('/dashboard/layout', [AdminController::class, 'dashboardLayout'])->name('dashboard.layout');
-            Route::delete('/dashboard/layout', [AdminController::class, 'dashboardLayoutReset'])->name('dashboard.layout.reset');
 
             Route::post('/notifications/read', [AdminController::class, 'notificationsRead'])->name('notifications.read');
             Route::get('/monitoring', [AdminController::class, 'monitoring'])->name('monitoring');
             Route::get('/updates', [AdminController::class, 'updates'])->name('updates');
+
+            # Проводник (универсальный файловый менеджер): /explorer/<провайдер>. Строго до «/{resource}».
+            Route::get('/explorer/{provider}', [ExplorerController::class, 'page'])->name('explorer');
+            Route::get('/explorer/{provider}/api/list', [ExplorerController::class, 'list'])->name('explorer.list');
+            Route::post('/explorer/{provider}/api/{action}', [ExplorerController::class, 'action'])->name('explorer.action');
 
             # Плагины раздела «Мониторинг»: /monitoring/<плагин>. Строго до «/{resource}».
             PluginManager::routes();

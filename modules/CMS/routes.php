@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Modules\CMS\Http\CommentController;
 use Modules\CMS\Http\ContentAdminController;
 use Modules\CMS\Http\PublicController;
+use Modules\CMS\Http\SeoController;
 use Neo\Network\Http\Facades\Route;
 
 #
@@ -14,6 +15,8 @@ use Neo\Network\Http\Facades\Route;
 #
 Route::middleware(['web'])->group(function (): void {
     Route::get('/preview/{token}', [PublicController::class, 'preview'])->name('cms.preview');
+    Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('cms.sitemap');
+    Route::get('/robots.txt', [SeoController::class, 'robots'])->name('cms.robots');
     Route::get('/post/{slug}', [PublicController::class, 'post'])->name('cms.post');
     Route::post('/cms/comments', [CommentController::class, 'store'])->name('cms.comments.store');
     Route::fallback([PublicController::class, 'fallback']);

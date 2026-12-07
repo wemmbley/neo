@@ -43,7 +43,7 @@ CMS регистрирует в админке свои ресурсы (`Registr
 1. Контент-ядро (готово): permalinks, seo_meta, категории и метки, Post, ревизии, приватные preview-ссылки.
 2. Page и Blade-редактор (готово): страницы, вкладка «Прототип», тема Minimalism.
 3. Comments, SiteSettings (готово): комментарии, «Модерируемые», настройки комментариев и сайта.
-4. Menus, Medialibrary.
+4. Menus, Medialibrary (готово): меню сайта, проводник медиа.
 5. Локализация.
 6. SEO-инфраструктура, Cache, Audit Log.
 7. Темы.
@@ -118,3 +118,36 @@ IP, статус, время). Статусы: `pending`, `approved`, `rejected`
 
 **Ядро админки:** `Resource::$single = true` делает ресурс без списка (индекс и просмотр ведут на форму его единственной записи
 из `singleRecord()`, «Назад» ведёт на дашборд).
+
+## Меню и медиабиблиотека (итерация 4)
+
+**Меню.** Список меню в обычной таблице, внутри повторитель пунктов с перетаскиванием. Типы: `internal`, `external`, `taxonomy`,
+`resource`, `custom`. Вложенность задаёт «Уровень» строки (0 верхний, до 5); в БД это дерево (`parent_id` + `position`).
+В теме: `@include('cms::Partials.Menu', ['items' => cms_menu('main')])`. Право `menu.manage` (admin и root).
+Свои сущности для пунктов `resource` подключаются в `config cms.menus.resources`.
+
+**Медиабиблиотека** это универсальный проводник админки (`modules/Admin/Explorer`) с провайдером CMS (`Explorer\MediaProvider`).
+Файл в Neo всегда принадлежит модели, поэтому файлы библиотеки владеет `media_items`, папки лежат в `media_folders`.
+Корень: системная папка **uploads** (со своим значком: то, что загрузили пользователи сайта, например из комментариев), подборка
+«Привязанные к сущностям» (файлы записей и страниц: загружать туда нельзя) и обычные папки.
+Права: просмотр `media.view` (admin и root); загрузка, папки, переименование, перенос, правка изображений и удаление
+`media.manage` только у root. Переименование меняет имя файла на диске (расширение менять можно, интерфейс предупреждает; скрипты
+и исполняемые расширения запрещены). Удалить файл, привязанный к записи, можно: на сайте останется битая картинка.
+
+## Языки, SEO и публичный сайт
+
+**Языки.** Система → «Языки сайта»: язык по умолчанию (мастер, адреса без префикса), список включённых языков и «скрывать непереведённое». У страниц, записей, рубрик и меток для каждого включённого языка появляется вкладка с флагом во второй строке вкладок под основной: переведённые поля (заголовок, краткое описание, текст, название) и SEO языка. Переводы лежат в `cms_translations` (JSON), SEO переводов в `seo_meta.locale`. Ресурс подключает `Admin\Concerns\Translatable`: `translatable()`, `translationTabs()`, `resetTranslations()` в `filling`, `flushTranslations()` в `afterSave`.
+
+**Адреса.** `/post/slug`, `/slug` для мастер-языка, `/en/post/slug` для перевода, `/category/slug`, `/tag/slug`. Главная `/` и `/en` это лента по 10 записей (`?page=2`). Непереведённое и неопубликованное отдаёт 404, старый адрес 308.
+
+**SEO.** `Services\SeoHead` собирает title, description, robots, canonical, hreflang (+ x-default), Open Graph, Twitter Card и Schema.org (Organization, WebSite); шаблон записи размечен `NewsArticle` (headline, datePublished, articleBody). Система → «SEO сайта»: noindex всего сайта, Open Graph по умолчанию, организация, состав sitemap, дополнение robots. `/sitemap.xml` и `/robots.txt` отдаёт `Http\SeoController`.
+
+**Самоисцеление.** Страница или запись без пермалинка или без Blade-файла достраивается при первом обращении (`Services\ContentHealer`), в том числе в предпросмотре и по приватной ссылке.
+
+**Тема.** `src/UI/Themes/Minimalism`: `Layout/{Header,Footer,NotFound}`, `Blog/{Index,Card,Pagination,Post,Comments,CommentList}`. Запасные шаблоны без темы: `cms::Index`, `cms::NotFound`, `cms::Post`.
+
+**Демо-данные.** `php cli db:seed --class="Modules\CMS\Database\Seeders\CmsDemoSeeder"`: 25 записей с рубриками, метками, комментариями, переводами en/uk, страница «О нас» и главное меню.
+
+**Внешний вид и меню.** «Внешний вид → Тема»: выбор установленной темы из `src/UI/Themes` (по умолчанию Minimalism, читается при запуске процесса, на Swoole нужен перезапуск). Меню сайта выводится темой через `cms_menu('main')`; у пунктов есть поля с названиями на каждом включённом языке (хранятся в `cms_translations` меню). Рубрики и метки получают пермалинки `/category/slug` и `/tag/slug`.
+
+**Аналитика на сайте.** `Services\Tracking::snippet()` подключает трекер Wex (`public/Resources/JS/wex-monitoring-tracker.min.js`) в хедере темы, если включён плагин «Аналитика» админки (приёмник `/analytics/collect`). Свои события: `data-track="имя"`. Выключить: `cms.tracking.enabled = false`.

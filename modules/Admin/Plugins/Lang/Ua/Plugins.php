@@ -5,6 +5,7 @@
 return [
     'section' => 'Моніторинг',
     'sections' => [
+        'analytics' => 'Аналітика',
         'marketing' => 'Маркетинг',
         'queues' => 'Черги',
         'monitoring' => 'Моніторинг',

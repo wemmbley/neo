@@ -20,8 +20,8 @@
         <div itemprop="articleBody">{!! $html !!}</div>
         @if($categories !== [] || $tags !== [])
             <div class="terms">
-                @foreach($categories as $name)<span>{{ $name }}</span>@endforeach
-                @foreach($tags as $name)<span>#{{ $name }}</span>@endforeach
+                @foreach($categories as $term)<a href="{{ $term['url'] }}">{{ $term['name'] }}</a>@endforeach
+                @foreach($tags as $term)<a href="{{ $term['url'] }}">#{{ $term['name'] }}</a>@endforeach
             </div>
         @endif
     </article>

@@ -47,6 +47,9 @@ final class SeoMetaStore
             $out[$field] = (string) ($meta?->getAttribute($column) ?? '');
         }
 
+        # Раньше из формы в robots мог попасть массив, записанный строкой «Array»: считаем это «не задано».
+        in_array($out['seo_robots'], ['', 'index,follow', 'noindex,follow', 'index,nofollow', 'noindex,nofollow'], true) || $out['seo_robots'] = '';
+
         return $out;
     }
 

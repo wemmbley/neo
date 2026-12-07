@@ -66,6 +66,15 @@ class PageResource extends ContentResource
         return ['content'];
     }
 
+    /** @return array<string, array{type: string, label: string, max?: int}> */
+    protected function translatable(): array
+    {
+        return [
+            'title' => ['type' => 'text', 'label' => 'cms::cms.post.title'],
+            'excerpt' => ['type' => 'textarea', 'label' => 'cms::cms.post.excerpt', 'max' => 500],
+        ];
+    }
+
     /** @return list<string> */
     protected function reservedSlugs(): array
     {
@@ -90,6 +99,7 @@ class PageResource extends ContentResource
                 ID::make()->sortable(),
                 Text::make('cms::cms.post.title', 'title')->hideFromForm(),
                 $this->seoTab('title', 'excerpt', '/'),
+                ...$this->translationTabs(true),
             ];
         }
 
@@ -117,6 +127,7 @@ class PageResource extends ContentResource
         }
 
         $tabs[] = $this->seoTab('title', 'excerpt', '/', $record === null ? null : ($record->getFirstMediaUrl('preview_image') ?: null));
+        array_push($tabs, ...$this->translationTabs());
         $tabs[] = Tab::make('cms::cms.post.tab_preview', [
             PageRender::make('cms::cms.post.tab_preview', 'page_preview')
                 ->url(static fn (Model $page): string => '/' . trim((string) config('admin.url', 'admin'), '/') . '/cms/preview/page/' . $page->getKey()),

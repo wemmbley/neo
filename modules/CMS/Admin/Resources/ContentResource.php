@@ -11,11 +11,15 @@ use Modules\Admin\Fields\Panel;
 use Modules\Admin\Fields\Select;
 use Modules\Admin\Resource;
 use Modules\CMS\Admin\Concerns\SeoAware;
+use Modules\CMS\Admin\Concerns\Translatable;
 use Modules\CMS\Admin\Fields\ActionButtons;
 use Modules\CMS\Models\Status;
 use Modules\CMS\Models\Taxonomy;
 use Modules\CMS\Services\Authors;
 use Modules\CMS\Services\CommentLocks;
+use Modules\CMS\Services\Locales;
+use Modules\CMS\Services\ContentHealer;
+use Modules\CMS\Services\PreviewLinks;
 use Modules\CMS\Services\PermalinkManager;
 use Modules\CMS\Services\Revisions;
 use Modules\CMS\Services\Taxonomies;
@@ -33,6 +37,7 @@ use Neo\Network\Http\Request;
 abstract class ContentResource extends Resource
 {
     use SeoAware;
+    use Translatable;
 
     /** @var array<string, list<int|string>> накопленные термины формы: category => ids, tag => names */
     protected array $termBuffer = [];
@@ -70,11 +75,17 @@ abstract class ContentResource extends Resource
         return [];
     }
 
+    /** Адреса, занятые языковыми префиксами (/en, /uk): страницей с таким адресом пользоваться нельзя. */
+    protected function localeSlugs(): array
+    {
+        return Locales::all();
+    }
+
     /** Роль «только SEO»: может править мета-теги, но не сам текст. */
     protected function seoOnly(): bool
     {
         try {
-            $viewer = request()->user((string) config('admin.guard', 'web'));
+            $viewer = request()->user((config('admin.guard') ?: null));
         } catch (\Throwable) {
             return false;
         }
@@ -110,7 +121,6 @@ abstract class ContentResource extends Resource
                     $this->termBuffer[Taxonomy::CATEGORY] = array_values(array_map('intval', (array) $value));
                 }),
             Select::make('cms::cms.post.tags', 'tags')->tags(array_combine($names, $names) ?: [], false)
-                ->help('cms::cms.post.tags_help')
                 ->rules('nullable')->hideFromIndex()
                 ->loadUsing(static fn (Model $entity): array => $taxonomies->namesFor($entity, Taxonomy::TAG))
                 ->saveUsing(function (Model $entity, mixed $value): void {
@@ -128,7 +138,7 @@ abstract class ContentResource extends Resource
     {
         return [
             Aside::make('cms::cms.post.publication', [
-                Select::make('cms::cms.post.status', 'status')->options($this->statusOptions())->rules('required'),
+                Select::make('cms::cms.post.status', 'status')->options($this->statusOptions())->default(Status::PUBLISHED)->rules('required'),
                 DateTime::make('cms::cms.post.published_at', 'published_at')->rules('nullable', 'date')
                     ->help('cms::cms.post.published_at_help'),
                 ActionButtons::make('', 'publish_actions')->buttons($this->formActions($record, $record === null ? 'create' : 'edit')),
@@ -152,8 +162,7 @@ abstract class ContentResource extends Resource
         }
 
         $published = $record !== null && $record->getAttribute('status') === Status::PUBLISHED;
-
-        return [
+        $buttons = [
             ['label' => 'cms::cms.post.save_draft', 'value' => 'draft', 'icon' => 'fa-regular fa-file-lines'],
             [
                 'label' => $published ? 'cms::cms.post.update' : 'cms::cms.post.publish',
@@ -162,6 +171,45 @@ abstract class ContentResource extends Resource
                 'primary' => true,
             ],
         ];
+
+        # Опубликованную запись или страницу можно открыть на сайте прямо из формы (в новой вкладке).
+        $url = $record === null ? null : $this->publicUrl($record);
+        $url !== null && $buttons[] = ['label' => 'cms::cms.post.open', 'href' => $url, 'icon' => 'fa-solid fa-arrow-up-right-from-square'];
+
+        return $buttons;
+    }
+
+    public static bool $openOnSite = true;
+
+    /**
+     * «Просмотр» в таблице: опубликованное открывается по пермалинку, остальное (черновик, запланированное) по свежей
+     * приватной ссылке предпросмотра. Сущность без пермалинка достраивается (ContentHealer).
+     */
+    public function siteUrl(Model $record): ?string
+    {
+        ContentHealer::heal($record);
+        $url = $this->publicUrl($record);
+
+        if ($url !== null) {
+            return $url;
+        }
+
+        $user = request()->user((config('admin.guard') ?: null));
+        $link = (new PreviewLinks())->create($record, $user === null ? null : (int) $user->getKey());
+
+        return PreviewLinks::url($link['token']);
+    }
+
+    /** Адрес сущности на сайте, если она сейчас видна посетителям (опубликована и дата наступила); иначе null. */
+    protected function publicUrl(Model $record): ?string
+    {
+        if (!method_exists($record, 'isVisible') || !$record->isVisible()) {
+            return null;
+        }
+
+        $permalink = (new PermalinkManager())->current($record);
+
+        return $permalink === null ? null : PermalinkManager::url($permalink->path);
     }
 
     /** Кнопки живут в панели «Публикация», в шапке остаётся «Назад». */
@@ -196,7 +244,7 @@ abstract class ContentResource extends Resource
     protected function canBlade(): bool
     {
         try {
-            $viewer = request()->user((string) config('admin.guard', 'web'));
+            $viewer = request()->user((config('admin.guard') ?: null));
         } catch (\Throwable) {
             return false;
         }
@@ -208,6 +256,18 @@ abstract class ContentResource extends Resource
     protected function seoTabIndex(): int
     {
         return $this->canBlade() ? 2 : 1;
+    }
+
+    /** Номер вкладки «Предпросмотр»: после SEO и вкладок переводов (по одной на включённый язык). */
+    protected function previewTabIndex(): int
+    {
+        return $this->seoTabIndex() + 1 + $this->translationTabCount();
+    }
+
+    /** Предпросмотр занимает всю ширину: сайдбар на этой вкладке скрыт. */
+    public function sidebarHiddenOnTabs(): array
+    {
+        return $this->seoOnly() ? [] : [$this->previewTabIndex()];
     }
 
     /** Путь файла относительно проекта: для подписи над редактором Blade. */
@@ -231,6 +291,10 @@ abstract class ContentResource extends Resource
 
         foreach ($revisions as $revision) {
             $fields = array_map(static function (string $field): string {
+                if (str_starts_with($field, 'translation_')) {
+                    return sprintf((string) __('cms::cms.revisions.translation'), strtoupper(substr($field, 12)));
+                }
+
                 $key = 'cms::cms.fields.' . $field;
                 $label = (string) __($key);
 
@@ -257,6 +321,7 @@ abstract class ContentResource extends Resource
     {
         $this->termBuffer = [];
         $this->seoBuffer = [];
+        $this->resetTranslations();
         $this->commentsLocked = null;
 
         if ($assign === []) {
@@ -316,6 +381,7 @@ abstract class ContentResource extends Resource
         }
 
         $changes += $this->flushSeo($model);
+        $changes += $this->flushTranslations($model);
 
         (new Revisions())->append($model, $changes, $this->userId($request));
 
@@ -326,7 +392,7 @@ abstract class ContentResource extends Resource
     protected function slugRule(?Model $record): \Closure
     {
         $prefix = $this->prefix();
-        $reserved = $this->reservedSlugs();
+        $reserved = [...$this->reservedSlugs(), ...($this->prefix() === '' ? $this->localeSlugs() : [])];
 
         return static function (string $attribute, mixed $value, \Closure $fail) use ($record, $prefix, $reserved): void {
             $slug = strtolower(trim((string) $value));
@@ -347,7 +413,7 @@ abstract class ContentResource extends Resource
 
     protected function userId(Request $request): ?int
     {
-        $user = $request->user((string) config('admin.guard', 'web'));
+        $user = $request->user((config('admin.guard') ?: null));
 
         return $user === null ? null : (int) $user->getKey();
     }

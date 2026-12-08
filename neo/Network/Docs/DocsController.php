@@ -107,7 +107,7 @@ final class DocsController
             'next' => $next,
             'siteTitle' => (string) $this->docs->config('title', 'Документация'),
             'brand' => (string) $this->docs->config('brand', 'Neo'),
-            'links' => (array) $this->docs->config('links', []),
+            'suffix' => (string) $this->docs->config('suffix', 'Docs'),
             'searchEnabled' => (bool) $this->docs->config('search.enabled', true),
             'base' => $this->docs->base(),
         ], $status);

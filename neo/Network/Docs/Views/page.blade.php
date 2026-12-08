@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@if($page){{ $page->title }} — @endif{{ $siteTitle }}</title>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 232 219%22%3E%3Cpath fill=%22%23f426ff%22 d=%22M49 34 L36 47 L31 58 L31 63 L33 65 L50 65 L55 56 L60 52 L64 56 L72 70 L59 84 L52 101 L52 120 L57 132 L59 134 L62 134 L107 90 L109 92 L111 102 L111 129 L107 152 L100 177 L101 180 L107 185 L134 184 L139 177 L140 140 L135 106 L129 86 L170 85 L175 76 L179 72 L184 76 L189 85 L206 85 L208 83 L208 77 L204 68 L193 56 L185 51 L173 47 L146 47 L127 55 L121 44 L113 36 L100 29 L93 27 L66 27 Z%22/%3E%3C/svg%3E">
     <link rel="stylesheet" href="{{ resource('Fonts/FontAwesome/css/all.css') }}">
     <style>
         @font-face {
@@ -53,8 +55,6 @@
     .dt > a:hover, .dt > button:hover { background: var(--text); color: var(--contrast); text-decoration: none; }
     .dt .brand { font-family: var(--font-accent); font-weight: 900; font-size: 20px; letter-spacing: .02em; color: var(--accent); }
     .dt .brand:hover { color: var(--contrast); background: var(--accent); }
-    .dt .brand small { font-family: var(--font-default); font-weight: 400; font-size: 13px; color: var(--text-dim); }
-    .dt .brand:hover small { color: var(--contrast); }
     .dt .burger { display: none; }
     .dt .grow { flex: 1; min-width: 0; }
     .dt .ml-auto { margin-left: auto; border-right: 0; border-left: 1px solid var(--text-half); }
@@ -85,15 +85,22 @@
     .dtoc a { display: block; padding: 4px 0 4px 12px; color: var(--text-dim); border-left: 1px solid var(--text-half); text-decoration: none; }
     .dtoc a.l3 { padding-left: 26px; }
     .dtoc a:hover { color: var(--text); }
-    .dtoc a.on { color: var(--accent); border-left-color: var(--accent); }
+    .dtoc a.on { font-weight: 700; color: var(--accent); border-left-color: var(--accent); }
+
+    /* Плавность: наведение на пункты, кнопки, ссылки и раскрытие папок */
+    a, .dt > button, .dm-link, .dm-folder > summary, .pager a, .ds-results a, .dtoc a, .ds input, .ds kbd, .md .anchor, .dm-icon {
+        transition: color .2s ease, background-color .2s ease, border-color .2s ease, box-shadow .2s ease, opacity .2s ease;
+    }
+    .dm-folder[open] > .dm-children { animation: dm-open .2s ease; }
+    @keyframes dm-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 
     /* Меню */
     .dm-link, .dm-folder > summary { display: flex; align-items: center; gap: 8px; padding: 7px 12px; color: var(--text-muted); font-size: 14.5px; line-height: 1.35; text-decoration: none; cursor: pointer; list-style: none; }
     .dm-folder > summary::-webkit-details-marker { display: none; }
     .dm-folder > summary { color: var(--text); font-weight: 600; }
     .dm-link:hover, .dm-folder > summary:hover { color: var(--accent); text-decoration: none; background: var(--accent-soft); }
-    .dm-link.is-active { color: var(--accent); background: var(--accent-muted); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); box-shadow: inset 2px 0 0 var(--accent); }
-    .dm-chev { width: 7px; height: 7px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; margin: 0 4px 0 2px; }
+    .dm-link.is-active { font-weight: 700; color: var(--accent); background: var(--accent-muted); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); box-shadow: inset 2px 0 0 var(--accent); }
+    .dm-chev { width: 7px; height: 7px; flex: none; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .2s ease; margin: 0 4px 0 2px; }
     .dm-folder[open] > summary .dm-chev { transform: rotate(45deg); }
     .dm-children { margin: 2px 0 6px 14px; padding-left: 8px; border-left: 1px solid var(--text-half); }
     .dm-icon { width: 1.2em; text-align: center; color: var(--accent); }
@@ -122,6 +129,7 @@
     .md :not(pre) > code { padding: 2px 6px; background: var(--panel); border: 1px solid var(--accent-muted); font: .88em var(--font-mono); color: var(--text); }
     .md pre { margin: 0 0 22px; padding: 16px 18px; overflow: auto; background: var(--panel); border: 1px solid var(--accent-muted); font: 14px/1.6 var(--font-mono); color: var(--text); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%); }
     .md pre code { font: inherit; background: none; border: 0; padding: 0; }
+    .md pre .tl-line, .md .tl-nums .tl-line { padding: 0 !important; }
     .md blockquote { margin: 0 0 20px; padding: 4px 18px; border-left: 3px solid var(--accent); background: var(--accent-soft); }
     .md blockquote p:last-child { margin-bottom: 0; }
     .md table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 22px; font-size: 15px; }
@@ -139,10 +147,13 @@
     .markdown-alert-caution { border-color: #ff5d6c; background: rgba(255, 93, 108, .07); } .markdown-alert-caution .markdown-alert-title { color: #ff5d6c; }
 
     .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 860px; margin-top: 56px; }
-    .pager a { display: block; padding: 14px 18px; border: 1px solid var(--text-half); color: var(--text); text-decoration: none; }
+    .pager a { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border: 1px solid var(--text-half); color: var(--text); text-decoration: none; }
     .pager a:hover { border-color: var(--accent); background: var(--accent-soft); }
     .pager small { display: block; color: var(--text-dim); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
-    .pager .next { grid-column: 2; text-align: right; }
+    .pager .next { grid-column: 2; justify-content: flex-end; text-align: right; }
+    .pager svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+    .pager .prev:hover svg { transform: translateX(-4px); }
+    .pager .next:hover svg { transform: translateX(4px); }
     .pager .prev:only-child { grid-column: 1; }
     .empty { max-width: 640px; padding: 40px 0; }
     .empty h1 { font-family: var(--font-accent); font-weight: 900; font-size: 42px; margin: 0 0 14px; }
@@ -150,11 +161,10 @@
     @media (max-width: 1180px) { .dl { grid-template-columns: 280px minmax(0, 1fr); } .dtoc { display: none; } }
     @media (max-width: 860px) {
         .dt .burger { display: flex; }
-        .dt .links { display: none; }
-        .ds { flex: 1; }
+            .ds { flex: 1; }
         .ds kbd { display: none; }
         .dl { grid-template-columns: minmax(0, 1fr); }
-        .dside { position: fixed; z-index: 30; top: var(--bar); left: 0; bottom: 0; width: min(86vw, 330px); height: auto; background: var(--contrast); transform: translateX(-100%); transition: transform .2s; }
+        .dside { position: fixed; z-index: 30; top: var(--bar); left: 0; bottom: 0; width: min(86vw, 330px); height: auto; background: var(--contrast); transform: translateX(-100%); transition: transform .2s ease; }
         body.nav-open .dside { transform: none; }
         .dmain { padding: 24px 18px 48px; }
         .md h1 { font-size: 32px; }
@@ -170,7 +180,7 @@
         <button type="button" class="burger" aria-label="Меню"><span class="fa fa-bars"></span></button>
         <a href="{{ $base }}" class="brand">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 232 219" width="30" height="30" aria-hidden="true"><path fill="currentColor" d="M49 34 L36 47 L31 58 L31 63 L33 65 L50 65 L55 56 L60 52 L64 56 L72 70 L59 84 L52 101 L52 120 L57 132 L59 134 L62 134 L107 90 L109 92 L111 102 L111 129 L107 152 L100 177 L101 180 L107 185 L134 184 L139 177 L140 140 L135 106 L129 86 L170 85 L175 76 L179 72 L184 76 L189 85 L206 85 L208 83 L208 77 L204 68 L193 56 L185 51 L173 47 L146 47 L127 55 L121 44 L113 36 L100 29 L93 27 L66 27 Z"/></svg>
-            <span>{{ $brand }} <small>docs</small></span>
+            <span>{{ $brand }}{{ $suffix }}</span>
         </a>
         @if($searchEnabled)
             <div class="ds">
@@ -181,11 +191,6 @@
             </div>
         @endif
         <span class="grow"></span>
-        <span class="links" style="display: contents">
-            @foreach($links as $label => $href)
-                <a href="{{ $href }}">{{ $label }}</a>
-            @endforeach
-        </span>
     </nav>
 
     <div class="dl">
@@ -218,10 +223,16 @@
                 @if($prev || $next)
                     <div class="pager">
                         @if($prev)
-                            <a class="prev" href="{{ $docs->url($prev) }}"><small>Назад</small>{{ $prev->title }}</a>
+                            <a class="prev" href="{{ $docs->url($prev) }}">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                                <span><small>Назад</small>{{ $prev->title }}</span>
+                            </a>
                         @endif
                         @if($next)
-                            <a class="next" href="{{ $docs->url($next) }}"><small>Дальше</small>{{ $next->title }}</a>
+                            <a class="next" href="{{ $docs->url($next) }}">
+                                <span><small>Дальше</small>{{ $next->title }}</span>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                            </a>
                         @endif
                     </div>
                 @endif

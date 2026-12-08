@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Transfer;
 
-use Neo\Transfer\Transfer;
-use Neo\Validator\Rule;
+use Neo\Information\Transfer\Transfer;
+use Neo\Information\Validator\Rule;
 
 class CacheTransfer extends Transfer
 {

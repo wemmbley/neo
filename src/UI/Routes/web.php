@@ -16,3 +16,9 @@ Route::get('/', fn () => function_exists('cms_home') && config('cms.enabled', tr
 # Маршрут API-документации. Можно отключить.
 #
 Route::documentation('/docs/api');
+
+#
+# Документация из markdown-файлов (папка и настройки: app/Config/Docs.php).
+# Статический /docs/api выше важнее динамического /docs/{path}.
+#
+Route::docs('/docs');

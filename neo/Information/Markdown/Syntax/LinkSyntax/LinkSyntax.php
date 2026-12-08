@@ -45,7 +45,7 @@ class LinkSyntax extends BasicSyntax implements InlineSyntaxContract
 
     private static function inline(string $text, int $position, Context $context): ?Hit
     {
-        $found = LinkScanner::scan($text, $position);
+        $found = LinkScanner::scan($text, $position, $context->references());
 
         if ($found === null || !$context->safeUrl($found['url'])) {
             return null;

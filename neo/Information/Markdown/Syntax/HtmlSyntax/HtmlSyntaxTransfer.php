@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Syntax\HtmlSyntax;
 
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 
 class HtmlSyntaxTransfer extends Transfer
 {

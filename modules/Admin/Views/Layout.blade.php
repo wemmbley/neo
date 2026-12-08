@@ -8,7 +8,7 @@
     <script>window.Quas = { AutoDarkMode: false };</script>
     <script src="{{ $admin->asset('JS/Quas.js') }}"></script>
     <script src="{{ $admin->asset('JS/wex.min.js') }}"></script>
-    <script>window.jQuery = window.jQuery || window.$; /* плагины Compilers берут jQuery из global.jQuery; встроенного $ Compilers достаточно */</script>
+    <script>window.jQuery = window.jQuery || window.$; /* плагины Wex берут jQuery из global.jQuery; встроенного $ Wex достаточно */</script>
     @yield('assets')
     <link rel="stylesheet" href="{{ resource('Fonts/FontAwesome/css/all.css') }}">
     <style>
@@ -19,7 +19,7 @@
         body :is(a[href], button, summary, select, label[for], [role="button"], input[type="submit"], input[type="button"], input[type="checkbox"], input[type="radio"]) { cursor: pointer }
         body :is(button, input, select, textarea):disabled, body [aria-disabled="true"] { cursor: not-allowed }
 
-        /* DataTable внутри карточки: своя рамка и тень Compilers дублируют рамку admin-card, поэтому убираем их и смягчаем линии. */
+        /* DataTable внутри карточки: своя рамка и тень Wex дублируют рамку admin-card, поэтому убираем их и смягчаем линии. */
         .admin-card .dt-card { border: 0; border-radius: 0; box-shadow: none; background: transparent }
         .admin-card [class*="border-slate-"] { border-color: #eaeef4 }
         .admin-card .dt-panel { border-color: #e1e6ee; box-shadow: 0 6px 18px rgba(16, 24, 40, .08) }
@@ -104,14 +104,15 @@
         /* Поле с ошибкой проверки: красная рамка (картинки, повторитель). */
         .admin-invalid { outline: 2px solid #f87171; outline-offset: 4px; border-radius: .6rem; background: rgba(254, 242, 242, .5) }
     </style>
+    @include($admin->view('Style'))
 </head>
-<body class="min-h-screen bg-[#f5f7fa] text-[#1f2933] antialiased">
+<body data-admin-theme="{{ $admin->theme() }}" class="min-h-screen bg-[#f5f7fa] text-[#1f2933] antialiased">
 
 @include($admin->view('Menu.Toolbar'))
 
 @include($admin->view('Menu.Menu'))
 
-<main class="admin-page px-4 pb-16 pt-20 md:ml-60 md:px-8">
+<main class="admin-page admin-main px-4 pb-16 pt-20 md:ml-60 md:px-8">
     @if($flash)
         <div class="admin-flash mb-5 flex items-center gap-3 rounded-lg border px-4 py-3 text-sm
             {{ $flash['type'] === 'success' ? 'border-green-200 bg-green-50 text-green-800' : ($flash['type'] === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-blue-200 bg-blue-50 text-blue-800') }}">

@@ -10,7 +10,7 @@ use Neo\Information\Persistence\ORM\Model;
 use Neo\Network\Http\Request;
 
 /**
- * Умный селект (Compilers Smart Select).
+ * Умный селект (Wex Smart Select).
  *
  *     Select::make('Status')->options(['draft' => 'Черновик', 'live' => 'Опубликован']);
  *     Select::make('Author', 'author_id')->relation(User::class, 'email');          // поиск на сервере

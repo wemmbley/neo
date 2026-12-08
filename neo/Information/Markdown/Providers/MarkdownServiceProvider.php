@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Providers;
 
-use Neo\Kernel\ServiceProvider;
+use Neo\Foundation\Kernel\ServiceProvider;
 use Neo\Information\Markdown\Contracts\TemplateRendererContract;
 use Neo\Information\Markdown\MarkdownManager;
 use Neo\Information\Markdown\Rendering\ViewRenderer;
@@ -45,7 +45,7 @@ class MarkdownServiceProvider extends ServiceProvider
      *   $this->registerSyntax(HeaderOneSyntax::class, template: '/views/h1.blade.php');
      *
      * @param class-string<\Neo\Information\Markdown\Contracts\SyntaxContract> $syntax
-     * @param class-string<\Neo\Transfer\Transfer>|null            $transfer null — Transfer по умолчанию
+     * @param class-string<\Neo\Information\Transfer\Transfer>|null            $transfer null — Transfer по умолчанию
      * @param string|null                                          $template null — шаблон по умолчанию
      */
     public function registerSyntax(string $syntax, ?string $transfer = null, ?string $template = null): static

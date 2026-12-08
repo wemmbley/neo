@@ -53,6 +53,7 @@
         @endforeach
 
         @include($admin->view('Menu.Notifications'))
+        @include($admin->view('Menu.Theme'))
         @include($admin->view('Menu.Language'))
 
         <span class="mr-2 hidden text-[#a7b4c6] md:inline"><i class="fa-regular fa-user mr-1"></i>{{ $admin->user()->email ?? '' }}</span>

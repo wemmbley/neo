@@ -108,6 +108,24 @@ class Renderer
             : $this->evaluate($view, $data);
     }
 
+    /**
+     * Шаблон по абсолютному пути: путь заносится в таблицу найденных шаблонов под служебным именем,
+     * дальше всё идёт обычным render() (компиляция, кэш, дебагбар).
+     */
+    public function renderFile(string $path, array $data = []): string
+    {
+        $real = realpath($path);
+
+        if ($real === false || !is_file($real)) {
+            throw new ViewException("Файл шаблона не найден: {$path}");
+        }
+
+        $name = 'file::' . $real;
+        $this->located[$name] = $real;
+
+        return $this->render($name, $data);
+    }
+
     public function renderComponent(
         string $view,
         array $props = [],

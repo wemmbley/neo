@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Syntax;
 
+use Neo\Information\Markdown\Syntax\AlertSyntax\AlertSyntax;
 use Neo\Information\Markdown\Syntax\AudioSyntax\AudioSyntax;
 use Neo\Information\Markdown\Syntax\BoldSyntax\BoldSyntax;
 use Neo\Information\Markdown\Syntax\BulletListSyntax\BulletListSyntax;
@@ -18,12 +19,14 @@ use Neo\Information\Markdown\Syntax\HeaderThreeSyntax\HeaderThreeSyntax;
 use Neo\Information\Markdown\Syntax\HeaderTwoSyntax\HeaderTwoSyntax;
 use Neo\Information\Markdown\Syntax\HtmlSyntax\HtmlSyntax;
 use Neo\Information\Markdown\Syntax\ImageSyntax\ImageSyntax;
+use Neo\Information\Markdown\Syntax\IndentedCodeSyntax\IndentedCodeSyntax;
 use Neo\Information\Markdown\Syntax\InlineCodeSyntax\InlineCodeSyntax;
 use Neo\Information\Markdown\Syntax\ItalicSyntax\ItalicSyntax;
 use Neo\Information\Markdown\Syntax\LinkSyntax\LinkSyntax;
 use Neo\Information\Markdown\Syntax\OrderedListSyntax\OrderedListSyntax;
 use Neo\Information\Markdown\Syntax\ParagraphSyntax\ParagraphSyntax;
 use Neo\Information\Markdown\Syntax\QuoteSyntax\QuoteSyntax;
+use Neo\Information\Markdown\Syntax\SetextHeaderSyntax\SetextHeaderSyntax;
 use Neo\Information\Markdown\Syntax\StrikeSyntax\StrikeSyntax;
 use Neo\Information\Markdown\Syntax\TableSyntax\TableSyntax;
 use Neo\Information\Markdown\Syntax\VideoFileSyntax\VideoFileSyntax;
@@ -49,6 +52,7 @@ final class CoreSyntax
             HeaderFiveSyntax::class,
             HeaderSixSyntax::class,
             DividerSyntax::class,
+            AlertSyntax::class,
             QuoteSyntax::class,
             TableSyntax::class,
             BulletListSyntax::class,
@@ -57,7 +61,9 @@ final class CoreSyntax
             VideoFileSyntax::class,
             AudioSyntax::class,
             ImageSyntax::class,
+            IndentedCodeSyntax::class,
             HtmlSyntax::class,
+            SetextHeaderSyntax::class,
             ParagraphSyntax::class,
 
             // inline

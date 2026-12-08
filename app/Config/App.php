@@ -52,6 +52,7 @@ return [
         \Neo\Information\Media\MediaServiceProvider::class,
         \Neo\Information\Search\Providers\SearchServiceProvider::class,
         \Neo\Network\ResourceAPI\ResourceAPIServiceProvider::class,
+        \Neo\Network\Docs\DocsServiceProvider::class,
         \Neo\Information\Faker\FakerServiceProvider::class,
         \Neo\Information\Datetime\DatetimeServiceProvider::class,
         \Neo\Presentation\View\ViewServiceProvider::class,

@@ -158,7 +158,46 @@ final class Admin
      */
     public function view(string $name): string
     {
-        return UI::view('admin::' . $name);
+        $base = 'admin::' . $name;
+        $own = UI::view($base);
+
+        # 1) замена из UI-директории приложения, 2) шаблон выбранной темы, 3) базовый.
+        if ($own !== $base) {
+            return $own;
+        }
+
+        $theme = $this->theme();
+        $path = str_replace('.', '/', $name);
+        $dir = ucfirst($theme);
+
+        $themed = 'admin::Themes.' . $dir . '.' . $name;
+        $ownTheme = UI::view($themed);
+
+        if ($ownTheme !== $themed) {
+            return $ownTheme;
+        }
+
+        if (is_file(__DIR__ . '/Views/Themes/' . $dir . '/' . $path . '.blade.php')) {
+            return $themed;
+        }
+
+        return $base;
+    }
+
+    private ?string $theme = null;
+
+    /** Код темы админки текущего пользователя (gutenberg, light). */
+    public function theme(): string
+    {
+        return $this->theme ??= Theme::resolve($this->request);
+    }
+
+    /** @return array<string, array{code: string, label: string, icon: string, active: bool}> */
+    public function themes(): array
+    {
+        $current = $this->theme();
+
+        return array_map(static fn (array $t): array => $t + ['active' => $t['code'] === $current], Theme::all());
     }
 
     /**

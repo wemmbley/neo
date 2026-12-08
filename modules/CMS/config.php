@@ -183,7 +183,13 @@ BLADE,
         'resources' => [],
     ],
 
-    # Аналитика сайта (трекер Compilers, плагин «Аналитика» админки): enabled=false отключает подключение трекера в теме.
+    # Админбар на сайте для вошедшего администратора (как в WordPress). Выключить: CMS_ADMINBAR=false в .env.
+    # Оформление зависит от темы админки пользователя; переопределяется файлами в src/UI/Themes/Adminbar/ (см. Services\Adminbar).
+    'adminbar' => [
+        'enabled' => filter_var(env('CMS_ADMINBAR', true), FILTER_VALIDATE_BOOLEAN),
+    ],
+
+    # Аналитика сайта (трекер Wex, плагин «Аналитика» админки): enabled=false отключает подключение трекера в теме.
     'tracking' => [
         'enabled' => true,
     ],

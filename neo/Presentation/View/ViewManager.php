@@ -67,6 +67,15 @@ class ViewManager
     }
 
     /**
+     * Отрендерить шаблон по абсолютному пути к файлу (для пакетов со своими шаблонами,
+     * например Markdown). Компиляция и кэш те же, что у обычных шаблонов.
+     */
+    public function file(string $path, array $data = []): string
+    {
+        return $this->renderer()->renderFile($path, $data);
+    }
+
+    /**
      * Отрендерить только @fragment из шаблона.
      */
     public function fragment(string $view, string $fragment, array $data = []): string

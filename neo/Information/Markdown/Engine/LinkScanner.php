@@ -10,11 +10,12 @@ namespace Neo\Information\Markdown\Engine;
 final class LinkScanner
 {
     /**
-     * @param int $pos позиция открывающей `[`
+     * @param int                                                           $pos        позиция открывающей `[`
+     * @param array<string, array{url: string, title: ?string}>|null         $references ссылки-определения: `[текст][ref]`, `[текст][]`, `[ref]`
      *
      * @return array{label: string, url: string, title: ?string, length: int}|null length — от $pos
      */
-    public static function scan(string $s, int $pos): ?array
+    public static function scan(string $s, int $pos, ?array $references = null): ?array
     {
         $n = strlen($s);
 
@@ -58,7 +59,7 @@ final class LinkScanner
         $j = $i + 1;
 
         if (($s[$j] ?? '') !== '(') {
-            return null;
+            return $references === null || $references === [] ? null : self::reference($s, $pos, $i, $label, $references);
         }
 
         $j += 1 + strspn($s, " \t\n", $j + 1);
@@ -148,6 +149,33 @@ final class LinkScanner
             'title' => $title === '' ? null : $title,
             'length' => $j + 1 - $pos,
         ];
+    }
+
+    /**
+     * `[текст][ref]`, `[текст][]` и сокращённая `[ref]`: адрес берётся из ссылки-определения.
+     *
+     * @param int                                                   $close      позиция закрывающей `]` метки
+     * @param array<string, array{url: string, title: ?string}>     $references
+     *
+     * @return array{label: string, url: string, title: ?string, length: int}|null
+     */
+    private static function reference(string $s, int $pos, int $close, string $label, array $references): ?array
+    {
+        $end = $close + 1;
+        $key = $label;
+
+        if (preg_match('~\G\[([^\[\]]*)\]~', $s, $m, 0, $end) === 1) {
+            $key = $m[1] === '' ? $label : $m[1];
+            $end += strlen($m[0]);
+        }
+
+        $found = $references[Context::referenceKey($key)] ?? null;
+
+        if ($found === null) {
+            return null;
+        }
+
+        return ['label' => $label, 'url' => $found['url'], 'title' => $found['title'], 'length' => $end - $pos];
     }
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Contracts;
 
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 
 /**
  * Синтаксис — это тройка: класс синтаксиса + Transfer + blade-шаблон.

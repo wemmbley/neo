@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 return [
-    # Соединение с БД для таблиц индекса (null: по умолчанию).
-    'connection' => null,
+    # Соединение с БД для таблиц индекса. По умолчанию БД приложения (DB_CONNECTION из .env).
+    # Хотите хранить индекс отдельно (например, в своём sqlite-файле): опишите соединение в app/Config/Database.php
+    # и укажите его в SEARCH_CONNECTION. null: соединение по умолчанию.
+    'connection' => env('SEARCH_CONNECTION', env('DB_CONNECTION')),
 
     # Кэш результатов поиска: хранилище из app/Config/Cache.php (null: по умолчанию).
     'cache' => null,
@@ -64,6 +66,11 @@ return [
     'indexes' => [
         'posts' => [
             'fields' => ['title' => 5, 'tags' => 3, 'content' => 1],
+        ],
+
+        # Документация (Route::docs, app/Config/Docs.php). Индекс обновляется сам при изменении markdown-файлов.
+        'docs' => [
+            'fields' => ['title' => 5, 'headings' => 3, 'body' => 1],
         ],
     ],
 ];

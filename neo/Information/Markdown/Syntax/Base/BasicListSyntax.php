@@ -115,12 +115,27 @@ abstract class BasicListSyntax extends BasicSyntax implements BlockSyntaxContrac
      */
     private static function item(array $body, int $line, Context $context): string
     {
+        // GitHub-чекбокс: `- [ ] дело` / `- [x] готово`.
+        $checkbox = '';
+
+        if (preg_match('~^\[([ xX])\](?:[ \t]+(.*))?$~', $body[0], $task) === 1) {
+            $body[0] = $task[2] ?? '';
+            $checkbox = '<input type="checkbox" class="task-list-item-checkbox" disabled' . ($task[1] === ' ' ? '' : ' checked') . '> ';
+        }
+
         $elements = $context->blocks($body, $line - 1);
 
         if (count($elements) === 1 && $elements[0]['type'] === 'paragraph') {
-            return (string) ($elements[0]['data']['content'] ?? $elements[0]['html']);
+            return $checkbox . (string) ($elements[0]['data']['content'] ?? $elements[0]['html']);
         }
 
-        return implode("\n", array_column($elements, 'html'));
+        $html = implode("\n", array_column($elements, 'html'));
+
+        // Чекбокс живёт внутри первого абзаца пункта, а не отдельной строкой перед ним.
+        if ($checkbox !== '' && ($elements[0]['type'] ?? '') === 'paragraph' && str_starts_with($html, '<p>')) {
+            return '<p>' . $checkbox . substr($html, 3);
+        }
+
+        return $checkbox . $html;
     }
 }

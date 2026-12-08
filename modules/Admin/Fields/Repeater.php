@@ -70,6 +70,151 @@ final class Repeater extends Field
         return $this;
     }
 
+    /** Верхние табы строки: подпись => имена полей. Поля, не попавшие ни в один таб, остаются в первом. @var array<string, list<string>> */
+    private array $sections = [];
+
+    /** Языковые варианты одного значения: поле по умолчанию => [код => ['field', 'label', 'flag']]. Нижняя строка табов в секции. @var array<string, list<array{code: string, field: string, label: string, flag: string}>> */
+    private array $langs = [];
+
+    /** Показ поля по значению другого поля строки: имя => [ключ, значения]. @var array<string, array{0: string, 1: list<string>}> */
+    private array $when = [];
+
+    private ?string $indent = null;
+    private int $indentStep = 28;
+
+    /**
+     * Строка повторителя с табами, как формы записей: верхний ряд (секции) и нижний (языки).
+     *
+     *     ->tabs(['Содержимое' => ['type', 'title', 'url'], 'Дополнительно' => ['css_classes', 'icon']])
+     *
+     * @param array<string, list<string>> $sections
+     */
+    public function tabs(array $sections): static
+    {
+        $this->sections = $sections;
+
+        return $this;
+    }
+
+    /**
+     * Нижний ряд табов: значение поля на нескольких языках. Основной язык хранится в $field, остальные в полях variants.
+     *
+     * @param list<array{code: string, field: string, label: string, flag: string}> $variants первый — основной язык (его поле $field)
+     */
+    public function languages(string $field, array $variants): static
+    {
+        $this->langs[$field] = $variants;
+
+        return $this;
+    }
+
+    /** Поле показывается, только когда поле $key строки равно одному из значений. */
+    public function when(string $field, string $key, array $values): static
+    {
+        $this->when[$field] = [$key, array_values($values)];
+
+        return $this;
+    }
+
+    /** Сдвиг строки по числовому полю (вложенные пункты меню): ->indent('depth', 28). */
+    public function indent(string $key, int $step = 28): static
+    {
+        $this->indent = $key;
+        $this->indentStep = $step;
+
+        return $this;
+    }
+
+    public function indentKey(): ?string
+    {
+        return $this->indent;
+    }
+
+    public function indentStep(): int
+    {
+        return $this->indentStep;
+    }
+
+    /** Условие w-class «скрыть», если поле не подходит под when(). Пустая строка — поле видно всегда. */
+    public function hiddenWhen(string $field): string
+    {
+        if (!isset($this->when[$field])) {
+            return '';
+        }
+
+        [$key, $values] = $this->when[$field];
+
+        return '!(' . implode(' || ', array_map(static fn (string $v): string => "row.{$key} === '" . addslashes($v) . "'", $values)) . ')';
+    }
+
+    /** @return list<string> имена полей, которые заменены языковыми вариантами (вне основного) */
+    private function variantNames(): array
+    {
+        $out = [];
+
+        foreach ($this->langs as $field => $variants) {
+            foreach ($variants as $v) {
+                $v['field'] !== $field && $out[] = $v['field'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Секции для вывода: [['title', 'fields' => [Field|['lang' => field]]]]. Если tabs() не задан — одна секция без заголовка.
+     *
+     * @return list<array{title: string, items: list<array{field: Field, langs: list<array<string, string>>}>}>
+     */
+    public function sections(): array
+    {
+        $skip = $this->variantNames();
+        $byName = [];
+
+        foreach ($this->children as $child) {
+            $byName[$child->name] = $child;
+        }
+
+        $map = $this->sections === [] ? ['' => array_keys($byName)] : $this->sections;
+        $placed = [];
+        $out = [];
+
+        foreach ($map as $title => $names) {
+            $items = [];
+
+            foreach ($names as $name) {
+                if (!isset($byName[$name]) || in_array($name, $skip, true) || isset($placed[$name])) {
+                    continue;
+                }
+
+                $placed[$name] = true;
+                $items[] = ['field' => $byName[$name], 'langs' => $this->langs[$name] ?? []];
+            }
+
+            $out[] = ['title' => (string) $title, 'items' => $items];
+        }
+
+        # Не упомянутые поля — в первую секцию.
+        foreach ($byName as $name => $child) {
+            if (!isset($placed[$name]) && !in_array($name, $skip, true) && $out !== []) {
+                $out[0]['items'][] = ['field' => $child, 'langs' => $this->langs[$name] ?? []];
+            }
+        }
+
+        return $out;
+    }
+
+    public function field(string $name): ?Field
+    {
+        foreach ($this->children as $child) {
+            if ($child->name === $name) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
     /** @return list<Field> */
     public function children(): array
     {

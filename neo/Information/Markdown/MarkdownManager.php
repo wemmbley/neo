@@ -11,6 +11,7 @@ use Neo\Information\Markdown\Engine\BlockParser;
 use Neo\Information\Markdown\Engine\Context;
 use Neo\Information\Markdown\Exceptions\MarkdownException;
 use Neo\Information\Markdown\Rendering\ViewRenderer;
+use Neo\Information\Markdown\Support\FrontMatter;
 use Neo\Information\Markdown\Syntax\SyntaxRegistry;
 use Neo\Information\Markdown\Transfer\MarkdownTransfer;
 use Neo\Presentation\View\View;
@@ -23,7 +24,7 @@ use Neo\Presentation\View\View;
  */
 final class MarkdownManager
 {
-    private const PACKAGE_VERSION = '2';
+    private const PACKAGE_VERSION = '3';
 
     private static ?self $instance = null;
 
@@ -35,12 +36,17 @@ final class MarkdownManager
         private readonly MarkdownTransfer $config,
         ?SyntaxRegistry $registry = null,
         ?TemplateRendererContract $renderer = null,
+        bool $global = true,
     ) {
         $this->registry = $registry ?? SyntaxRegistry::fromConfig($config);
         $this->renderer = $renderer ?? new ViewRenderer();
         $this->cache = new FileCache($config->cache);
 
-        self::$instance = $this;
+        # global = false: отдельный менеджер со своими режимами (например, документация с сырым HTML),
+        # который не подменяет менеджер фасада Markdown.
+        if ($global) {
+            self::$instance = $this;
+        }
     }
 
     /**
@@ -59,6 +65,16 @@ final class MarkdownManager
      */
     public function parse(string $path)
     {
+        return $this->output($this->document($path)['elements']);
+    }
+
+    /**
+     * Разбирает markdown-файл вместе с front matter. Результат кэшируется так же, как в parse().
+     *
+     * @return array{meta: array<string, mixed>, elements: list<array<string, mixed>>}
+     */
+    public function document(string $path): array
+    {
         $real = realpath($path);
 
         if ($real === false || !is_file($real)) {
@@ -67,17 +83,17 @@ final class MarkdownManager
 
         $key = sha1(implode('|', [$real, (int) filemtime($real), (int) filesize($real), $this->fingerprint()]));
 
-        $elements = $this->cache->remember($key, function () use ($real, $path): array {
+        return $this->cache->remember($key, function () use ($real, $path): array {
             $source = @file_get_contents($real);
 
             if ($source === false) {
                 throw MarkdownException::unreadable($path);
             }
 
-            return $this->compile($source);
-        });
+            [$meta, $body] = FrontMatter::split($source);
 
-        return $this->output($elements);
+            return ['meta' => $meta, 'elements' => $this->compile($body)];
+        });
     }
 
     /**
@@ -127,12 +143,67 @@ final class MarkdownManager
      */
     private function compile(string $source): array
     {
-        $source = preg_replace('~^\xEF\xBB\xBF~', '', $source) ?? $source;
+        [, $source] = FrontMatter::split($source);
         $lines = preg_split('~\r\n|\n|\r~', $source) ?: [];
 
-        $context = new Context($this->config->modes->html, $this->registry, $this->renderer);
+        [$lines, $references] = self::extractReferences($lines);
+
+        $context = (new Context($this->config->modes->html, $this->registry, $this->renderer))
+            ->withReferences($references);
 
         return (new BlockParser())->parse($lines, $context);
+    }
+
+    /**
+     * Вынимает ссылки-определения `[ref]: url "title"` (вне блоков кода) до разбора:
+     * сами строки в документ не попадают, а ссылки `[текст][ref]` потом ищут адрес по метке.
+     *
+     * @param list<string> $lines
+     *
+     * @return array{0: list<string>, 1: array<string, array{url: string, title: ?string}>}
+     */
+    private static function extractReferences(array $lines): array
+    {
+        $references = [];
+        $kept = [];
+        $fence = null;
+
+        foreach ($lines as $line) {
+            if ($fence !== null) {
+                if (preg_match('~^ {0,3}' . preg_quote($fence[0], '~') . '{' . strlen($fence) . ',}[ \t]*$~', $line) === 1) {
+                    $fence = null;
+                }
+
+                $kept[] = $line;
+
+                continue;
+            }
+
+            if (preg_match('#^ {0,3}(`{3,}|~{3,})#', $line, $f) === 1) {
+                $fence = $f[1];
+                $kept[] = $line;
+
+                continue;
+            }
+
+            $pattern = '~^ {0,3}\[(?!\^)([^\]]+)\]:[ \t]*(?:<([^>]*)>|(\S+))(?:[ \t]+(?:"([^"]*)"|\'([^\']*)\'|\(([^)]*)\)))?[ \t]*$~u';
+
+            if (preg_match($pattern, $line, $m) === 1) {
+                $url = $m[2] !== '' ? $m[2] : ($m[3] ?? '');
+                $title = ($m[4] ?? '') !== '' ? $m[4] : (($m[5] ?? '') !== '' ? $m[5] : ($m[6] ?? ''));
+
+                if ($url !== '') {
+                    // Первое определение с такой меткой побеждает.
+                    $references[Context::referenceKey($m[1])] ??= ['url' => $url, 'title' => $title === '' ? null : $title];
+
+                    continue;
+                }
+            }
+
+            $kept[] = $line;
+        }
+
+        return [$kept, $references];
     }
 
     /**

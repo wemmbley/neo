@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Syntax\LinkSyntax;
 
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 
 class LinkSyntaxTransfer extends Transfer
 {

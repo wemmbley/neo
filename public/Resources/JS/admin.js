@@ -1,7 +1,7 @@
 /*!
  * Клиент админки Neo: страницы дашборда, списка, формы и просмотра.
- * Зависит от Quas, Compilers и плагинов Compilers, которые подключает layout страницы.
- * Данные страницы лежат в <script type="application/json" id="admin-state"> (значения записей в Compilers-шаблоны текстом не попадают).
+ * Зависит от Quas, Wex и плагинов Wex, которые подключает layout страницы.
+ * Данные страницы лежат в <script type="application/json" id="admin-state"> (значения записей в Wex-шаблоны текстом не попадают).
  */
 (function (g) {
 	'use strict';
@@ -84,7 +84,7 @@
 	};
 
 	/**
-	 * Личная раскладка дашборда: кнопка «Настроить» включает перетаскивание виджетов (Compilers createDraggable), порядок сохраняется
+	 * Личная раскладка дашборда: кнопка «Настроить» включает перетаскивание виджетов (Wex createDraggable), порядок сохраняется
 	 * сразу, без кнопки «Сохранить», в БД этого администратора (POST S.layout, DELETE — сброс). Как в разделе «Мониторинг».
 	 * Виджеты узнаются по data-widget-key (Widget::key()); в режиме настройки содержимое виджета не кликается, тащится вся карточка.
 	 */
@@ -274,6 +274,7 @@
 			.method('tab', (state, set, i) => { state.ui[set] = i; })
 			// Ключ строки _k стабилен: по нему строка не пересоздаётся при перестановке, а её файл находит свой input.
 			.method('addRow', (state, name) => { const row = clone(state.blanks[name]); row._k = 'n' + Math.random().toString(36).slice(2, 8); state.form[name].push(row); })
+			.method('rowSet', (state, name, i, key, v) => { const r = state.form[name] && state.form[name][i]; if (r) r[key] = v; })
 			.method('removeRow', (state, name, i) => { state.form[name].splice(i, 1); })
 			// Документ редактора хранится объектом: перед отправкой кладём его JSON в скрытое поле.
 			.method('submitForm', (state) => function (e) {
@@ -299,7 +300,7 @@
 		const DOCS = readState();
 		galleryTexts(DOCS);
 
-		// Документ рендерит WexDoc.renderDoc: текст экранируется, значения записи в Compilers-шаблон не попадают.
+		// Документ рендерит WexDoc.renderDoc: текст экранируется, значения записи в Wex-шаблон не попадают.
 		document.querySelectorAll('[data-doc]').forEach((el) => {
 			const doc = DOCS[el.getAttribute('data-doc')];
 

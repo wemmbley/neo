@@ -36,6 +36,9 @@ class MenuItem extends Model
     #[Column('css_classes')]
     public ?string $cssClasses = null;
 
+    #[Column('css_id')]
+    public ?string $cssId = null;
+
     public ?string $icon = null;
     public string $visibility = 'all';
 

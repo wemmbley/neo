@@ -290,7 +290,7 @@ final class AdminController
         ]);
     }
 
-    /** Данные таблицы: POST JSON протокола Compilers DataTable. */
+    /** Данные таблицы: POST JSON протокола Wex DataTable. */
     public function data(Request $request, string $resource): mixed
     {
         [$admin, $class, $res] = $this->open($request, $resource, 'viewAny');
@@ -805,6 +805,15 @@ final class AdminController
         $admin = $this->admin($request);
 
         isset($admin->locales()[$code]) && session(['admin_locale' => $code]);
+
+        return redirect(back()->getTargetUrl() ?: $admin->url());
+    }
+
+    public function theme(Request $request, string $code): mixed
+    {
+        $admin = $this->admin($request);
+
+        \Modules\Admin\Theme::remember($request, $code);
 
         return redirect(back()->getTargetUrl() ?: $admin->url());
     }

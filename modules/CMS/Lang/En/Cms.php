@@ -295,6 +295,13 @@ return [
         'thanks_rejected' => 'Thank you!',
         'thanks_trash' => 'Thank you!',
     ],
+    'adminbar' => [
+        'edit_post' => 'Edit post',
+        'edit_page' => 'Edit page',
+        'dashboard' => 'Dashboard',
+        'greeting' => 'Howdy',
+    ],
+
     'menu' => [
         'title_in' => 'Title (:lang)',
         'label' => 'Menu',
@@ -312,10 +319,10 @@ return [
             'custom' => 'Custom link',
         ],
         'title' => 'Item title',
-        'ref' => 'Target',
+        'ref' => 'Object',
         'ref_help' => 'For the page/post, category/tag and entity types.',
         'url_help' => 'For the external URL and custom link types.',
-        'target_label' => 'Open in',
+        'target_label' => 'Target',
         'target' => [
             '_self' => 'Same tab',
             '_blank' => 'New tab',
@@ -325,6 +332,9 @@ return [
         'css' => 'CSS classes',
         'icon' => 'Icon',
         'icon_help' => 'Icon class, for example fa-solid fa-house.',
+        'tab_content' => 'Content',
+        'tab_advanced' => 'Advanced',
+        'css_id' => 'ID (id attribute)',
         'visibility_label' => 'Visibility',
         'visibility' => [
             'all' => 'Everyone',

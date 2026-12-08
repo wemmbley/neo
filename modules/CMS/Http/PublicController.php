@@ -9,6 +9,7 @@ use Modules\CMS\Models\Page;
 use Modules\CMS\Models\Post;
 use Modules\CMS\Models\Taxonomy;
 use Modules\CMS\Models\Term;
+use Modules\CMS\Services\Adminbar;
 use Modules\CMS\Services\ContentHealer;
 use Modules\CMS\Services\Frontend;
 use Modules\CMS\Services\Locales;
@@ -145,7 +146,7 @@ final class PublicController
 
         $base = Locales::url($path, $locale);
 
-        return response((string) view(Themes::indexView(), [
+        return response(Adminbar::inject((string) view(Themes::indexView(), [
             'title' => $termName ?? $site['siteName'],
             'term' => $term,
             'termKind' => $kind,
@@ -155,7 +156,7 @@ final class PublicController
             'pagination' => $page + ['base' => $base, 'prev' => $page['page'] > 1 ? $base . ($page['page'] > 2 ? '?page=' . ($page['page'] - 1) : '') : null, 'next' => $page['page'] < $page['pages'] ? $base . '?page=' . ($page['page'] + 1) : null],
             'preview' => false,
             'seo' => $seo,
-        ] + $site));
+        ] + $site)));
     }
 
     /** @return list<string> */
@@ -237,14 +238,14 @@ final class PublicController
         if ($entity instanceof Post) {
             ContentHealer::heal($entity);
 
-            return (string) view(Themes::postView(), $this->posts->data($entity, $preview, $locale));
+            return Adminbar::inject((string) view(Themes::postView(), $this->posts->data($entity, $preview, $locale)), $entity);
         }
 
         ContentHealer::heal($entity);
 
         abort_if(!Themes::exists($entity->template), 404);
 
-        return (string) view(Themes::viewName($entity->template), $this->pages->data($entity, $preview, $locale));
+        return Adminbar::inject((string) view(Themes::viewName($entity->template), $this->pages->data($entity, $preview, $locale)), $entity);
     }
 
     /** Страница 404 темы (Layout/NotFound), а без неё встроенная. Статус 404, noindex. */

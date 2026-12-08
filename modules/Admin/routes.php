@@ -20,6 +20,7 @@ Route::prefix(trim((string) config('admin.url', 'admin'), '/'))
         Route::get('/login', [AuthController::class, 'form'])->name('login');
         Route::post('/login', [AuthController::class, 'login'])->middleware(['throttle:admin-login'])->name('login.attempt');
         Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
+        Route::post('/theme/{code}', [AdminController::class, 'theme'])->name('theme');
         Route::post('/locale/{code}', [AdminController::class, 'locale'])->name('locale');
 
         Route::middleware([AdminAccess::class])->group(function (): void {

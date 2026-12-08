@@ -11,6 +11,17 @@ return [
     'title' => env('ADMIN_TITLE', 'Neo Admin'),
 
     #
+    # Темы оформления: gutenberg (навигация как в WordPress, по умолчанию) и light (прежний вид). Выбор в верхней панели
+    # запоминается за администратором. Тема по умолчанию: ADMIN_THEME. Свою тему добавьте сюда и положите шаблоны
+    # в {ui}/Themes/{Код}/ (замена Menu/Toolbar, Menu/Menu, Menu/Node, Menu/Link, Style).
+    #
+    'theme' => env('ADMIN_THEME', 'gutenberg'),
+    'themes' => [
+        'gutenberg' => ['label' => 'Gutenberg', 'icon' => 'fa-solid fa-table-columns'],
+        'light' => ['label' => 'Light', 'icon' => 'fa-regular fa-sun'],
+    ],
+
+    #
     # UI-директория приложения: свои поля (Fields), виджеты (Widgets) и замена любых шаблонов каркаса: Menu/Menu, Menu/Toolbar, Partials/*, Pages/*, Layout.
     # Одноимённый файл в Fields заменяет базовое поле (UI/Fields/Text.blade.php вместо admin::Fields.Text).
     #

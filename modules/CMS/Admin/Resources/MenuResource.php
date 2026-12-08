@@ -46,10 +46,13 @@ class MenuResource extends Resource
             $visibility[$mode] = (string) __('cms::cms.menu.visibility.' . $mode);
         }
 
+        # Названия пункта: основной язык хранится в title, остальные включённые языки — в title_{код} (переводы меню).
+        $variants = [['code' => Locales::default(), 'field' => 'title', 'label' => Locales::name(Locales::default()), 'flag' => Locales::flag(Locales::default())]];
         $titles = [];
 
         foreach (Locales::enabled() as $code) {
             $titles[] = Text::make((string) __('cms::cms.menu.title_in', ['lang' => Locales::name($code)]), 'title_' . $code)->rules('nullable', 'string', 'max:255');
+            $variants[] = ['code' => $code, 'field' => 'title_' . $code, 'label' => Locales::name($code), 'flag' => Locales::flag($code)];
         }
 
         $items = Repeater::make('cms::cms.menu.items', 'items')->fields([
@@ -58,14 +61,21 @@ class MenuResource extends Resource
             ...$titles,
             Choice::make('cms::cms.menu.ref', 'ref')->options($menus->refOptions())->help('cms::cms.menu.ref_help'),
             Text::make('URL', 'url')->rules('nullable', 'string', 'max:500')->help('cms::cms.menu.url_help'),
-            Choice::make('cms::cms.menu.target_label', 'target')->options($targets)->default('_self'),
-            Number::make('cms::cms.menu.depth', 'depth')->default(0)->rules('nullable', 'integer', 'min:0', 'max:' . Menus::MAX_DEPTH)->help('cms::cms.menu.depth_help'),
-            Text::make('cms::cms.menu.css', 'css_classes')->rules('nullable', 'string', 'max:255'),
-            Text::make('cms::cms.menu.icon', 'icon')->rules('nullable', 'string', 'max:120')->help('cms::cms.menu.icon_help'),
             Choice::make('cms::cms.menu.visibility_label', 'visibility')->options($visibility)->default('all'),
-        ]);
-
-        $items->view = 'cms::Fields.MenuItems';
+            Text::make('cms::cms.menu.css', 'css_classes')->rules('nullable', 'string', 'max:255'),
+            Text::make('cms::cms.menu.css_id', 'css_id')->rules('nullable', 'string', 'max:120', 'regex:/^[A-Za-z][A-Za-z0-9_:.-]*$/'),
+            Number::make('cms::cms.menu.depth', 'depth')->default(0)->rules('nullable', 'integer', 'min:0', 'max:' . Menus::MAX_DEPTH)->help('cms::cms.menu.depth_help'),
+            Choice::make('cms::cms.menu.target_label', 'target')->options($targets)->default('_self'),
+            Text::make('cms::cms.menu.icon', 'icon')->rules('nullable', 'string', 'max:120')->help('cms::cms.menu.icon_help'),
+        ])
+            ->tabs([
+                (string) __('cms::cms.menu.tab_content') => ['type', 'title', 'ref', 'url', 'visibility'],
+                (string) __('cms::cms.menu.tab_advanced') => ['css_classes', 'css_id', 'depth', 'target', 'icon'],
+            ])
+            ->languages('title', $variants)
+            ->when('ref', 'type', ['internal', 'taxonomy', 'resource'])
+            ->when('url', 'type', ['external', 'custom'])
+            ->indent('depth');
 
         return [
             ID::make()->sortable(),
@@ -77,7 +87,9 @@ class MenuResource extends Resource
                 ->hideFromIndex()
                 ->loadUsing(static fn (Model $menu): array => $menus->rows($menu))
                 ->saveUsing(static function (Model $menu, mixed $rows) use ($menus): void {
-                    $menus->saveItems($menu, array_values(array_filter((array) $rows, 'is_array')));
+                    # Repeater отдаёт строки JSON-строкой.
+                    $list = is_string($rows) ? (json_decode($rows, true) ?: []) : (array) $rows;
+                    $menus->saveItems($menu, array_values(array_filter($list, 'is_array')));
                 }),
         ];
     }

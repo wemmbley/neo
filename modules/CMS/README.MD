@@ -151,3 +151,15 @@ IP, статус, время). Статусы: `pending`, `approved`, `rejected`
 **Внешний вид и меню.** «Внешний вид → Тема»: выбор установленной темы из `src/UI/Themes` (по умолчанию Minimalism, читается при запуске процесса, на Swoole нужен перезапуск). Меню сайта выводится темой через `cms_menu('main')`; у пунктов есть поля с названиями на каждом включённом языке (хранятся в `cms_translations` меню). Рубрики и метки получают пермалинки `/category/slug` и `/tag/slug`.
 
 **Аналитика на сайте.** `Services\Tracking::snippet()` подключает трекер Wex (`public/Resources/JS/wex-monitoring-tracker.min.js`) в хедере темы, если включён плагин «Аналитика» админки (приёмник `/analytics/collect`). Свои события: `data-track="имя"`. Выключить: `cms.tracking.enabled = false`.
+
+**Админбар на сайте.** Вошедший администратор видит сверху панель как в WordPress: переход в админку, «Добавить», «Изменить запись/страницу», выход. Включён по умолчанию, выключить: `CMS_ADMINBAR=false` в `.env`. Оформление зависит от темы админки пользователя (Gutenberg или Light). Подмена по принципу подстановки (первый найденный файл побеждает, части `Bar` и `Style` ищутся независимо):
+
+1. `src/UI/Themes/{ТемаСайта}/Adminbar/{Gutenberg|Light}/Bar.blade.php`
+2. `src/UI/Themes/{ТемаСайта}/Adminbar/Bar.blade.php`
+3. `src/UI/Themes/Adminbar/{Gutenberg|Light}/Bar.blade.php`
+4. `src/UI/Themes/Adminbar/Bar.blade.php`
+5. встроенный `modules/CMS/Views/Adminbar/`
+
+В шаблон приходит `$bar` (theme, adminUrl, siteName, user, edit, add, links, logout). Вручную панель выводится `{!! cms_adminbar() !!}`; автовставка перед `</body>` тогда пропускает страницу.
+
+**Меню сайта.** Пункт редактируется во вкладках «Содержимое» (тип, название на языках нижним рядом табов, объект/URL, видимость) и «Дополнительно» (CSS-классы, ID, уровень, цель, иконка). Это возможности `Repeater`: `->tabs([...])`, `->languages('title', [...])`, `->when(поле, ключ, [значения])`, `->indent('depth')`. Колонка `menu_items.css_id` добавляется миграцией Cms13MenuItemHtmlId (`php cli migrate`).

@@ -65,3 +65,11 @@ if (!function_exists('cms_home')) {
         return kernel(\Modules\CMS\Http\PublicController::class)->home(request());
     }
 }
+
+if (!function_exists('cms_adminbar')) {
+    /** Админбар для вошедшего администратора (пусто для остальных и при CMS_ADMINBAR=false): {!! cms_adminbar() !!} в теме. */
+    function cms_adminbar(?\Neo\Information\Persistence\ORM\Model $entity = null): string
+    {
+        return \Modules\CMS\Services\Adminbar::render($entity);
+    }
+}

@@ -19,6 +19,9 @@ final class Context
     private int $depth = 0;
     private int $links = 0;
 
+    /** @var array<string, array{url: string, title: ?string}> ссылки-определения `[ref]: url "title"` */
+    private array $references = [];
+
     private readonly Slugger $slugger;
     private readonly BlockParser $blockParser;
     private readonly InlineParser $inlineParser;
@@ -36,6 +39,31 @@ final class Context
     public function registry(): SyntaxRegistry
     {
         return $this->registry;
+    }
+
+    /**
+     * Ссылки-определения документа (`[ref]: https://… "title"`), ключ — нормализованная метка.
+     *
+     * @param array<string, array{url: string, title: ?string}> $references
+     */
+    public function withReferences(array $references): static
+    {
+        $this->references = $references;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, array{url: string, title: ?string}>
+     */
+    public function references(): array
+    {
+        return $this->references;
+    }
+
+    public static function referenceKey(string $label): string
+    {
+        return mb_strtolower((string) preg_replace('~\s+~u', ' ', trim($label)), 'UTF-8');
     }
 
     /**

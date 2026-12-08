@@ -68,6 +68,11 @@ return [
     'toolbar' => [
         'add' => 'Add',
         'site' => 'Back to site',
+        'greeting' => 'Howdy',
+        'updates' => 'Updates',
+        'comments' => 'Comments',
+        'collapse' => 'Collapse menu',
+        'expand' => 'Expand menu',
         'logout' => 'Log out',
     ],
     'common' => [
@@ -180,6 +185,10 @@ return [
         'counter' => '{i} / {n}',
         'error' => 'Image failed to load',
         'viewer' => 'Image viewer',
+    ],
+
+    'theme' => [
+        'title' => 'Interface theme',
     ],
 
     'repeater' => [

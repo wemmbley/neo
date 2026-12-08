@@ -6,8 +6,8 @@ namespace Neo\Information\Markdown\Transfer;
 
 use Closure;
 use Neo\Information\Markdown\Contracts\SyntaxContract;
-use Neo\Transfer\Transfer;
-use Neo\Validator\Rule;
+use Neo\Information\Transfer\Transfer;
+use Neo\Information\Validator\Rule;
 
 class MarkdownTransfer extends Transfer
 {

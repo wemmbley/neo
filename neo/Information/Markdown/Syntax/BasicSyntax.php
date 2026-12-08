@@ -6,7 +6,7 @@ namespace Neo\Information\Markdown\Syntax;
 
 use LogicException;
 use Neo\Information\Markdown\Contracts\SyntaxContract;
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 use ReflectionClass;
 use ReflectionNamedType;
 use ReflectionParameter;

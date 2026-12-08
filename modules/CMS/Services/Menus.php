@@ -65,6 +65,7 @@ final class Menus
                 'ref' => in_array($type, ['internal', 'taxonomy', 'resource'], true) ? $this->clean($row['ref'] ?? null, 120) : null,
                 'target' => in_array($row['target'] ?? '', MenuItem::TARGETS, true) ? (string) $row['target'] : '_self',
                 'css_classes' => $this->clean($row['css_classes'] ?? null, 255),
+                'css_id' => $this->clean($row['css_id'] ?? null, 120),
                 'icon' => $this->clean($row['icon'] ?? null, 120),
                 'visibility' => in_array($row['visibility'] ?? '', MenuItem::VISIBILITY, true) ? (string) $row['visibility'] : 'all',
                 'created_at' => $now,
@@ -115,7 +116,7 @@ final class Menus
             $seq++;
             $out[] = $titles + [
                 'type' => $item->type, 'title' => $item->title, 'ref' => (string) $item->ref, 'url' => (string) $item->url,
-                'target' => $item->target, 'depth' => $depth, 'css_classes' => (string) $item->cssClasses,
+                'target' => $item->target, 'depth' => $depth, 'css_classes' => (string) $item->cssClasses, 'css_id' => (string) $item->cssId,
                 'icon' => (string) $item->icon, 'visibility' => $item->visibility,
             ];
         });
@@ -179,6 +180,7 @@ final class Menus
                     'url' => $url,
                     'target' => $item->target,
                     'classes' => (string) $item->cssClasses,
+                    'id' => (string) $item->cssId,
                     'icon' => (string) $item->icon,
                     'active' => $active || array_filter($children, static fn (array $c): bool => $c['active']) !== [],
                     'children' => $children,

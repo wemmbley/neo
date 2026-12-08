@@ -2,7 +2,7 @@
 @if($items !== [])
     <ul class="{{ $listClass ?? 'flex items-center gap-5 text-sm text-slate-600' }}">
         @foreach($items as $item)
-            <li class="relative {{ $item['classes'] }}">
+            <li @if(!empty($item['id'])) id="{{ $item['id'] }}" @endif class="relative {{ $item['classes'] }}">
                 <a href="{{ $item['url'] }}" @if($item['target'] === '_blank') target="_blank" rel="noopener" @endif
                    class="inline-flex items-center gap-1.5 hover:text-slate-900 {{ $item['active'] ? 'font-medium text-slate-900' : '' }}">
                     @if($item['icon'] !== '')<i class="{{ $item['icon'] }}"></i>@endif

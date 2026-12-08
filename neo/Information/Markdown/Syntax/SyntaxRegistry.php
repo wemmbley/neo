@@ -9,7 +9,7 @@ use Neo\Information\Markdown\Contracts\BlockSyntaxContract;
 use Neo\Information\Markdown\Contracts\InlineSyntaxContract;
 use Neo\Information\Markdown\Contracts\SyntaxContract;
 use Neo\Information\Markdown\Transfer\MarkdownTransfer;
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 use ReflectionClass;
 
 /**

@@ -71,6 +71,11 @@ class CMSServiceProvider extends ServiceProvider
             config(['view.namespaces.theme' => rtrim((string) config('cms.theme.path'), '/\\') . DIRECTORY_SEPARATOR . (string) config('cms.theme.active', 'Minimalism')]);
         }
 
+        # Корень тем: themes::Adminbar.Gutenberg.Bar — общие файлы админбара поверх встроенных (Services\Adminbar).
+        if (config('view.namespaces.themes') === null) {
+            config(['view.namespaces.themes' => rtrim((string) config('cms.theme.path'), '/\\')]);
+        }
+
         $this->loadMigrations(__DIR__ . '/Database/Migrations');
         $this->loadRoutes(__DIR__ . '/routes.php');
 
@@ -118,6 +123,7 @@ class CMSServiceProvider extends ServiceProvider
 
         # Выпадающий список «Добавить» в верхней панели: запись и страница.
         $toolbar = (array) config('admin.toolbar', []);
+        $toolbar['links'] = [...(array) ($toolbar['links'] ?? []), ['label' => 'admin::ui.toolbar.comments', 'url' => '/' . trim((string) config('admin.url', 'admin'), '/') . '/comments', 'icon' => 'fa-regular fa-comment']];
         $toolbar['add'] = [...(array) ($toolbar['add'] ?? []), CmsMenu::addPost(), CmsMenu::addPage()];
 
         config(['admin.toolbar' => $toolbar]);

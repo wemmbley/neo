@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Neo\Information\Markdown\Syntax\BulletListSyntax;
 
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 
 class BulletListSyntaxTransfer extends Transfer
 {

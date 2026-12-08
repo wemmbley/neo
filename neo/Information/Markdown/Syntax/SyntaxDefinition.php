@@ -7,7 +7,7 @@ namespace Neo\Information\Markdown\Syntax;
 use Neo\Information\Markdown\Contracts\BlockSyntaxContract;
 use Neo\Information\Markdown\Contracts\InlineSyntaxContract;
 use Neo\Information\Markdown\Contracts\SyntaxContract;
-use Neo\Transfer\Transfer;
+use Neo\Information\Transfer\Transfer;
 
 /**
  * Зарегистрированная связка: имя → синтаксис → Transfer → blade-шаблон.

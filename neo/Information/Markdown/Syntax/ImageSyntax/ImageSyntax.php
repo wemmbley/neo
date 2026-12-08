@@ -54,7 +54,7 @@ class ImageSyntax extends BasicMediaSyntax implements InlineSyntaxContract
             return null;
         }
 
-        $found = LinkScanner::scan($text, $position + 1);
+        $found = LinkScanner::scan($text, $position + 1, $context->references());
 
         if ($found === null || !$context->safeUrl($found['url'])) {
             return null;

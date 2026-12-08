@@ -24,7 +24,7 @@ Neo - вертикально интегрированный монолит си�
 - Асинхронный RPS с небезопасными БД транзакциями: `10.000`.
 
 <br>
-<img style="border-radius: 20px; filter: drop-shadow(0 0 12px rgba(168, 85, 247, 0.8))" src="./docs/Images/Screenshot.webp">
+<img src="./docs/Images/Preview.webp">
 
 ### Зависимости:
 - CDN реактивный фреймворк `Wex`.
@@ -37,7 +37,7 @@ Neo - вертикально интегрированный монолит си�
 
 ### Архитектура:
 
-<img style="border-radius: 20px; filter: drop-shadow(0 0 12px rgba(0,0,0,0.8))" src="./docs/Images/Architecture.png">
+<img  src="./docs/Images/Architecture.png">
 
 ### SEO
 
@@ -131,6 +131,7 @@ Web'a.
 - Create, Read, Update, Delete, List.
 - Мониторинг логов, джобов, посещений.
 - Мониторинг производительности.
+- Встроенная документация: `/docs`.
 
 ## 💰💸Payment
 - Возможность проводить оплаты. 
@@ -145,6 +146,9 @@ Web'a.
 - Аналитика пользователей и ссылок.
 - SEO, meta-поля, URL-Permalinks.
 - Интегрированная система переводов.
+- Тема для Блога и переключатель тем.
+- Встроенный Web/Cli установщик.
+- Встроенный механизм обновлений.
 
 ## 🛒🏷️eCommerce (в будущем)
 - Требует модули Administration, CMS.

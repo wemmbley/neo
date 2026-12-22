@@ -82,7 +82,7 @@ final class SettingsSource
 
         $raw = is_file($this->envFile) ? @file_get_contents($this->envFile) : false;
 
-        foreach (preg_split('/\R/', (string) $raw) ?: [] as $line) {
+        foreach (preg_split('/\R/u', (string) $raw) ?: [] as $line) {
             if (preg_match('/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/', $line, $m) !== 1) {
                 continue;
             }

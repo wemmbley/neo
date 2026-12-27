@@ -80,7 +80,9 @@ final class Env
     public static function parse(string $contents, string $source = '.env'): array
     {
         $contents = str_starts_with($contents, "\xEF\xBB\xBF") ? substr($contents, 3) : $contents;
-        $lines = preg_split('/\R/', $contents) ?: [];
+        # /\R/u: без флага /u PCRE в байтовом режиме считает 0x85 (второй байт кириллической «х», U+0445)
+        # переводом строки NEL и рвёт комментарии и значения .env посреди UTF-8-символа.
+        $lines = preg_split('/\R/u', $contents) ?: [];
         $count = count($lines);
         $result = [];
         $known = [];
@@ -248,7 +250,7 @@ final class Env
      */
     public static function writeToFile(string $path, string $key, string $value): void
     {
-        $lines = is_file($path) ? (preg_split('/\R/', (string) file_get_contents($path)) ?: []) : [];
+        $lines = is_file($path) ? (preg_split('/\R/u', (string) file_get_contents($path)) ?: []) : [];
 
         if ($lines !== [] && end($lines) === '') {
             array_pop($lines);

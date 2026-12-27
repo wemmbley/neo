@@ -42,6 +42,5 @@ return [
     #
     'links' => [
         base_path('app/Storage/Public') => base_path('public/storage'),
-        base_path('src/UI/Resources') => base_path('public/Resources'),
     ],
 ];

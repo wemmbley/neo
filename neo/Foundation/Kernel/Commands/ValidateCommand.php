@@ -252,7 +252,7 @@ class ValidateCommand extends Command
         # Папки, из которых только читают.
         foreach ([
             [(string) $this->config->get('view.basic_path', base_path('src/UI/Views')), 'шаблоны'],
-            [(string) $this->config->get('view.resources.path', base_path('src/UI/Resources')), 'ресурсы'],
+            [(string) $this->config->get('view.resources.path', base_path('public/Resources')), 'ресурсы'],
         ] as [$dir, $purpose]) {
             if (!is_dir($dir)) {
                 $this->notice("Нет папки {$this->rel($dir)} ({$purpose}).");

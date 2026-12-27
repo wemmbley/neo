@@ -27,6 +27,10 @@ class DatabaseSeeder extends Seeder
         User::factory(10)->create();
 
         # Базовое содержимое сайта: рубрики, метки, 25 записей с комментариями, страница «О нас», главное меню.
-        class_exists(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class) && kernel(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class)->run();
+        # Только при подключённом провайдере CMS: одного class_exists мало, автозагрузчик находит CmsDemoSeeder
+        # и при закомментированном провайдере (config('cms.enabled') тогда null), а таблиц CMS в БД ещё нет.
+        if ((bool) config('cms.enabled', false)) {
+            class_exists(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class) && kernel(\Modules\CMS\Database\Seeders\CmsDemoSeeder::class)->run();
+        }
     }
 }

@@ -19,7 +19,7 @@ return [
     # Операционка. Доступно: unix, win.
     # Влияет на симлинки, пути, и другое.
     #
-    'os'       => env('RUNTIME_OS', 'win'),
+    'os'       => env('RUNTIME_OS', PHP_OS_FAMILY === 'Windows' ? 'win' : 'unix'),
 
     #
     # true = контейнер собирает статистику (см. profiler()).
